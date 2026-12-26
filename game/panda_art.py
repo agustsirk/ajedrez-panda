@@ -6,6 +6,8 @@ Negras: Pandas Sombra Rubí-Oro), avatares con expresiones, hojas de bambú y ma
 100% Pygame CPU, cero archivos externos requeridos.
 """
 
+from __future__ import annotations
+
 import math
 from typing import Dict, Tuple
 import pygame

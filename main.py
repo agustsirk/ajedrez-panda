@@ -9,11 +9,14 @@ Ajedrez Panda — Iker vs Papá (R36 Ultra 720x720, 1 o 2 consolas por Wi-Fi LAN
 • También jugable en 1 consola (Iker vs Papá) o 1 Jugador contra Panda IA (3 niveles)
 """
 
+from __future__ import annotations
+
 import os
 import random
 import sys
 import threading
 import time
+import traceback
 from typing import Dict, List, Optional, Tuple
 import pygame
 
@@ -58,8 +61,22 @@ class AjedrezPandaApp:
         pygame.display.set_caption("Ajedrez Panda — Iker vs Papá")
 
         is_console = (not os.environ.get("DISPLAY")) and (not os.environ.get("WAYLAND_DISPLAY"))
-        self.screen = pygame.display.set_mode((SCREEN_W, SCREEN_H))
-        pygame.mouse.set_visible(not is_console)
+        if is_console:
+            pygame.mouse.set_visible(False)
+            try:
+                self.display = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+            except Exception:
+                self.display = pygame.display.set_mode((SCREEN_W, SCREEN_H), pygame.FULLSCREEN)
+        else:
+            self.display = pygame.display.set_mode((SCREEN_W, SCREEN_H))
+            pygame.mouse.set_visible(True)
+
+        self.screen = pygame.Surface((SCREEN_W, SCREEN_H)).convert()
+        print(
+            f"[AjedrezPanda] python={sys.version.split()[0]} pygame={pygame.version.ver} "
+            f"driver={pygame.display.get_driver()} display={self.display.get_size()} console={is_console}",
+            flush=True,
+        )
 
         self.clock = pygame.time.Clock()
         self.saves = SaveManager(os.path.join(BASE_DIR, "save_data.json"))
@@ -1268,6 +1285,16 @@ class AjedrezPandaApp:
                     self.theme_idx, hl, self.game.result_reason, wcol, self.saves.data, is_lan, rstat
                 )
 
+        dw, dh = self.display.get_size()
+        if (dw, dh) == (SCREEN_W, SCREEN_H):
+            self.display.blit(self.screen, (0, 0))
+        else:
+            side = min(dw, dh)
+            ox = (dw - side) // 2
+            oy = (dh - side) // 2
+            self.display.fill((0, 0, 0))
+            self.display.blit(pygame.transform.scale(self.screen, (side, side)), (ox, oy))
+
         pygame.display.flip()
 
     # =========================================================================
@@ -1303,8 +1330,12 @@ class AjedrezPandaApp:
 
 
 def main() -> None:
-    app = AjedrezPandaApp()
-    app.run()
+    try:
+        app = AjedrezPandaApp()
+        app.run()
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)
 
 
 if __name__ == "__main__":

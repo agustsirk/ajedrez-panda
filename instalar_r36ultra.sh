@@ -26,7 +26,11 @@ echo "=============================================="
 if command -v git >/dev/null 2>&1; then
     if [ -d "$TARGET_DIR/.git" ]; then
         echo "[1/3] Actualizando repositorio existente..."
-        git -C "$TARGET_DIR" pull --ff-only
+        if ! (git -c safe.directory='*' -C "$TARGET_DIR" fetch --depth 1 origin main && git -c safe.directory='*' -C "$TARGET_DIR" reset --hard origin/main); then
+            echo "Reclonando desde cero..."
+            rm -rf "$TARGET_DIR"
+            git clone --depth 1 "$REPO_URL" "$TARGET_DIR"
+        fi
     else
         echo "[1/3] Clonando desde GitHub..."
         rm -rf "$TARGET_DIR"

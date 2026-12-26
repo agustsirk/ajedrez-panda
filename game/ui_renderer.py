@@ -9,6 +9,8 @@ Dibuja:
   menú de pausa y pantalla de victoria.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 import math
 import random
@@ -33,6 +35,17 @@ from config import (
 )
 from game.chess_engine import ChessGame, Move
 from game.panda_art import PandaArtBank, draw_bamboo_stalk
+
+
+def _load_font(size: int, bold: bool = True) -> pygame.font.Font:
+    for name in ("dejavusans", "monospace", "freesansbold", None):
+        try:
+            if name is None:
+                return pygame.font.Font(None, size)
+            return pygame.font.SysFont(name, size, bold=bold)
+        except Exception:
+            continue
+    return pygame.font.Font(None, size)
 
 
 @dataclass
@@ -72,14 +85,14 @@ class PandaUIRenderer:
         self.art = PandaArtBank(SQ_SIZE)
         self.t: float = 0.0
 
-        # Fuentes nítidas (DejaVu Sans / sistema en ArkOS con fallback seguro)
-        self.f_title = pygame.font.SysFont("dejavusans", 46, bold=True)
-        self.f_h1 = pygame.font.SysFont("dejavusans", 30, bold=True)
-        self.f_h2 = pygame.font.SysFont("dejavusans", 22, bold=True)
-        self.f_body = pygame.font.SysFont("dejavusans", 18, bold=True)
-        self.f_sm = pygame.font.SysFont("dejavusans", 15, bold=True)
-        self.f_xs = pygame.font.SysFont("dejavusans", 12, bold=True)
-        self.f_coord = pygame.font.SysFont("dejavusans", 15, bold=True)
+        # Fuentes nítidas (DejaVu Sans / Monospace / fallback seguro para ArkOS)
+        self.f_title = _load_font(46, bold=True)
+        self.f_h1 = _load_font(30, bold=True)
+        self.f_h2 = _load_font(22, bold=True)
+        self.f_body = _load_font(18, bold=True)
+        self.f_sm = _load_font(15, bold=True)
+        self.f_xs = _load_font(12, bold=True)
+        self.f_coord = _load_font(15, bold=True)
 
         # Hojas ambientales suaves
         self.ambient_leaves: List[LeafParticle] = []

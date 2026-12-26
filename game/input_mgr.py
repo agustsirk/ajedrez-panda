@@ -5,9 +5,11 @@ Teclado y Mouse (para PC / Termux:X11).
 Incluye repetición suave de dirección para moverse con precisión casilla por casilla en el tablero 8x8.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import pygame
 
 
@@ -29,7 +31,7 @@ class InputFrame:
     quit_requested: bool = False
     mouse_click: Optional[Tuple[int, int]] = None
     mouse_right_click: bool = False
-    events: List[pygame.event.Event] = field(default_factory=list)
+    events: List[Any] = field(default_factory=list)
 
 
 class InputManager:
@@ -39,7 +41,7 @@ class InputManager:
 
     def __init__(self) -> None:
         pygame.joystick.init()
-        self.joysticks: Dict[int, pygame.joystick.Joystick] = {}
+        self.joysticks: Dict[int, Any] = {}
         self.refresh_joysticks()
         self._held_dir: Tuple[int, int] = (0, 0)
         self._dir_next_time: float = 0.0
@@ -51,15 +53,16 @@ class InputManager:
             try:
                 j = pygame.joystick.Joystick(idx)
                 j.init()
-                self.joysticks[j.get_instance_id()] = j
+                jid = j.get_instance_id() if hasattr(j, "get_instance_id") else idx
+                self.joysticks[jid] = j
             except Exception:
                 pass
 
-    def _primary_joy(self) -> Optional[pygame.joystick.Joystick]:
+    def _primary_joy(self) -> Optional[Any]:
         return next(iter(self.joysticks.values()), None)
 
     @staticmethod
-    def _joy_btn(joy: Optional[pygame.joystick.Joystick], idx: int) -> bool:
+    def _joy_btn(joy: Optional[Any], idx: int) -> bool:
         if joy is None:
             return False
         try:
@@ -67,7 +70,7 @@ class InputManager:
         except Exception:
             return False
 
-    def _read_raw_dir(self, keys, joy: Optional[pygame.joystick.Joystick]) -> Tuple[int, int]:
+    def _read_raw_dir(self, keys, joy: Optional[Any]) -> Tuple[int, int]:
         dx, dy = 0, 0
         if keys[pygame.K_LEFT] or keys[pygame.K_a]:
             dx -= 1
@@ -98,10 +101,12 @@ class InputManager:
         events = pygame.event.get()
         frame.events = events
 
+        joy_add = getattr(pygame, "JOYDEVICEADDED", -1)
+        joy_rem = getattr(pygame, "JOYDEVICEREMOVED", -1)
         for ev in events:
             if ev.type == pygame.QUIT:
                 frame.quit_requested = True
-            elif ev.type in (pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED):
+            elif ev.type in (joy_add, joy_rem):
                 self.refresh_joysticks()
             elif ev.type == pygame.MOUSEBUTTONDOWN:
                 if ev.button == 1:

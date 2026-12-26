@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # Lanzador de 'Ajedrez Panda (Iker vs Papá)' para ArkOS / R36 Ultra (720x720)
-# Usa libSDL2 nativo de ArkOS con soporte KMSDRM real.
+# Usa libSDL2 nativo de ArkOS con soporte KMSDRM real y fallback automático.
 # ==============================================================================
 
 GAMEDIR="$(dirname "$(readlink -f "$0")")"
@@ -29,3 +29,12 @@ mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
 
 clear > /dev/tty1 2>/dev/null || true
 python3 "$GAMEDIR/main.py" > "$GAMEDIR/log.txt" 2>&1
+RC=$?
+
+# Fallback automático si SDL_VIDEODRIVER=kmsdrm falla en alguna revisión de ArkOS
+if [ "$RC" -ne 0 ]; then
+    echo "--- Reintentando sin SDL_VIDEODRIVER forzado (rc=$RC) ---" >> "$GAMEDIR/log.txt"
+    unset SDL_VIDEODRIVER
+    unset LD_PRELOAD
+    python3 "$GAMEDIR/main.py" >> "$GAMEDIR/log.txt" 2>&1
+fi

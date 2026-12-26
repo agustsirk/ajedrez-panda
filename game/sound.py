@@ -5,10 +5,12 @@ Se adapta automáticamente a la frecuencia y canales reales del mixer para evita
 audio acelerado o distorsionado en la R36 Ultra.
 """
 
+from __future__ import annotations
+
 from array import array
 import math
 import random
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 import pygame
 
 
@@ -19,9 +21,9 @@ class PandaSound:
         self.sfx_on = sfx_on
         self.sample_rate = 22050
         self.channels = 1
-        self.sounds: Dict[str, pygame.mixer.Sound] = {}
-        self.bgm_sound: Optional[pygame.mixer.Sound] = None
-        self.bgm_channel: Optional[pygame.mixer.Channel] = None
+        self.sounds: Dict[str, Any] = {}
+        self.bgm_sound: Optional[Any] = None
+        self.bgm_channel: Optional[Any] = None
         try:
             if pygame.mixer.get_init():
                 pygame.mixer.quit()
