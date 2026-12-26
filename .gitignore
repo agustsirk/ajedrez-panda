@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+log.txt
+save_data.json
+.previews/
+*.zip
