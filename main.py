@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Ajedrez Panda — Iker vs Papá (R36 Ultra 720x720, 1 o 2 consolas por Wi-Fi LAN)
-==============================================================================
-• Reglas 100% FIDE (enroque, captura al paso, coronación, tablas, jaque mate)
-• Tema Panda artesanal procedural 2x supersampled + música relajante de bambú
-• 2 consolas R36 Ultra conectadas por Wi-Fi LAN sin configurar IPs (con fallback IP manual)
-• También jugable en 1 consola (Iker vs Papá) o 1 Jugador contra Panda IA (3 niveles)
+Ajedrez de Dioses & Panda — Iker vs Papá (R36 Ultra 720x720, 1 o 2 consolas Wi-Fi LAN)
+======================================================================================
+• Reglas 100% FIDE (todas las piezas se mueven y comen como en el ajedrez clásico)
+• 3 Ejércitos visibles para AMBOS jugadores en 1 y 2 consolas:
+    - DIOSES (Blanco celestial con aura poderosa + 6 Poderes Divinos únicos)
+    - ALIENÍGENAS (Invasores cósmicos de plasma)
+    - PANDAS (Clanes del Bosque de Bambú)
+• Por defecto: Blancas = DIOSES (solo las Blancas con Poderes de Dios en botón R2)
+• Multijugador Wi-Fi LAN automático para 2 R36 Ultra + 1 Consola + IA de 3 niveles
 """
 
 from __future__ import annotations
@@ -28,14 +31,19 @@ from config import (
     AI_LEVELS,
     BOARD_THEMES,
     CLOCK_OPTIONS,
+    FACTION_BY_ID,
+    FACTION_IDS,
     FPS,
+    GOD_POWERS,
     PANDA_EMOTES,
-    PIECE_NAMES_ES,
+    PIECE_NAMES_BY_FACTION,
+    POWER_MODES,
     SCREEN_H,
     SCREEN_W,
 )
 from game.chess_ai import PandaAI, get_hint_move
 from game.chess_engine import ChessGame, Move, opp_color
+from game.god_powers import GodPowerManager, PowerResult
 from game.input_mgr import InputFrame, InputManager
 from game.net_lan import PandaLanClient, PandaLanHost, get_local_ip
 from game.save_mgr import SaveManager
@@ -58,7 +66,7 @@ class AjedrezPandaApp:
     def __init__(self) -> None:
         pygame.mixer.pre_init(22050, -16, 1, 1024)
         pygame.init()
-        pygame.display.set_caption("Ajedrez Panda — Iker vs Papá")
+        pygame.display.set_caption("Ajedrez de Dioses & Panda — Iker vs Papá")
 
         is_console = (not os.environ.get("DISPLAY")) and (not os.environ.get("WAYLAND_DISPLAY"))
         if is_console:
@@ -73,7 +81,7 @@ class AjedrezPandaApp:
 
         self.screen = pygame.Surface((SCREEN_W, SCREEN_H)).convert()
         print(
-            f"[AjedrezPanda] python={sys.version.split()[0]} pygame={pygame.version.ver} "
+            f"[AjedrezDioses] python={sys.version.split()[0]} pygame={pygame.version.ver} "
             f"driver={pygame.display.get_driver()} display={self.display.get_size()} console={is_console}",
             flush=True,
         )
@@ -93,25 +101,31 @@ class AjedrezPandaApp:
         self.state = self.STATE_TITLE
         self.local_ip = get_local_ip()
 
+        # Ejércitos y Poderes por defecto (Blancas = DIOSES con poderes; Negras = ALIENÍGENAS o PANDAS)
+        self.white_faction: str = "gods"
+        self.black_faction: str = "aliens"
+        self.power_mode_idx: int = 0  # 0='white_gods' (solo Blancas), 1='both', 2='off'
+        self.powers = GodPowerManager(POWER_MODES[self.power_mode_idx]["id"])
+
         # Menú principal
         self.title_idx = 0
         self.title_rects: List[pygame.Rect] = []
         self.title_items = [
-            ("2 R36 ULTRA WIFI — CREAR SALA", "Crea la sala para jugar Iker vs Papá por Wi-Fi"),
+            ("2 R36 ULTRA WIFI — CREAR SALA", "Elige Dioses, Alienígenas o Pandas (ambos ven igual)"),
             ("2 R36 ULTRA WIFI — UNIRSE A SALA", "Conecta automáticamente la segunda R36 Ultra"),
-            ("1 CONSOLA — IKER vs PAPÁ", "Jueguen juntos pasando la misma R36 Ultra"),
-            ("1 JUGADOR — VS PANDA IA", "Practica contra Cachorro, Maestro Bambú o Gran Maestro"),
-            ("CAMBIAR TEMA / SONIDO", "Alterna tablero, música de bambú y letras de piezas"),
-            ("SALIR A ARKOS", "Cerrar Ajedrez Panda limpiamente"),
+            ("1 CONSOLA — IKER vs PAPÁ", "Jueguen juntos en la misma consola con Poderes"),
+            ("1 JUGADOR — VS IA", "Practica con Dioses, Aliens o Pandas (3 niveles)"),
+            ("CAMBIAR TEMA DEL TABLERO", "Olimpo Celestial, Bosque Bambú, Madera o Galaxia"),
+            ("SALIR A ARKOS", "Cerrar el juego limpiamente"),
         ]
 
         # Configuración de Salas y Partida
         self.mode = self.MODE_LOCAL_2P
-        self.host_is_papa = True       # Por defecto Host = PAPÁ, Cliente = IKER
-        self.iker_color_mode = 0       # 0=Iker Blancas, 1=Iker Negras, 2=Aleatorio
+        self.host_is_papa = True       # Host = PAPÁ, Cliente = IKER
+        self.iker_color_mode = 0       # 0=Iker Blancas (Dioses!), 1=Iker Negras, 2=Aleatorio
         self.clock_idx = 0             # 0=Sin reloj
         self.hints_allowed = True
-        self.lobby_row = 0
+        self.lobby_row = 5
 
         # Configuración Local / IA
         self.setup_vs_ai = False
@@ -122,7 +136,7 @@ class AjedrezPandaApp:
 
         # IP manual fallback en JOIN_LOBBY
         self.manual_ip_mode = False
-        self.ip_octets = self._parse_ip_octets(str(self.saves.data.get("last_ip", "192.168.1.100")))
+        self.ip_octets = self._parse_ip_octets(str(self.saves.data.get("last_ip", "192.168.0.41")))
         self.octet_idx = 3
 
         # Red LAN
@@ -136,7 +150,7 @@ class AjedrezPandaApp:
         self.game = ChessGame()
         self.white_name = "IKER"
         self.black_name = "PAPÁ"
-        self.local_color: Optional[str] = None  # 'w', 'b', o None en LOCAL_2P (ambos locales)
+        self.local_color: Optional[str] = None
         self.flipped = False
         self.cursor: Tuple[int, int] = (6, 4)
         self.selected_sq: Optional[Tuple[int, int]] = None
@@ -147,7 +161,7 @@ class AjedrezPandaApp:
         self.status_ttl = 0.0
         self.recorded_current_result = False
 
-        # Pista del Maestro Panda y cálculo en segundo plano de IA
+        # Pista y cálculo en segundo plano de IA
         self.hint_move: Optional[Tuple[int, int, int, int]] = None
         self.ai_thinking = False
         self._ai_result_move: Optional[Move] = None
@@ -155,14 +169,17 @@ class AjedrezPandaApp:
         self._hint_computing = False
         self._hint_result: Optional[Tuple[int, int, int, int]] = None
 
-        # Modales en partida
+        # Modales y eventos sincronizados en partida
         self.promo_pending: Optional[Tuple[int, int, int, int]] = None
         self.promo_idx = 0
         self.emote_open = False
         self.emote_idx = 0
-        self.active_emote: Optional[Tuple[str, str, str, float]] = None  # (sender, mood, text, ttl)
+        self.active_emote: Optional[Tuple[str, str, str, float]] = None
         self.emote_seq = 0
-        self.draw_offer_from: Optional[str] = None  # 'w' or 'b'
+        self.power_fx_seq = 0
+        self.last_power_fx_payload: Optional[dict] = None
+        self._last_applied_lan_pfx_seq = 0
+        self.draw_offer_from: Optional[str] = None
         self.paused = False
         self.pause_idx = 0
         self.rematch_host = False
@@ -178,7 +195,7 @@ class AjedrezPandaApp:
                 return [max(0, min(255, int(p))) for p in parts]
             except ValueError:
                 pass
-        return [192, 168, 1, 100]
+        return [192, 168, 0, 41]
 
     def _close_network(self) -> None:
         if self.lan_host is not None:
@@ -212,6 +229,30 @@ class AjedrezPandaApp:
         self.sound.play("cursor")
         self._set_status("Letras de piezas: SÍ" if self.show_letters else "Letras de piezas: NO", 2.0)
 
+    def _cycle_faction(self, current: str, delta: int) -> str:
+        idx = FACTION_IDS.index(current) if current in FACTION_IDS else 0
+        return FACTION_IDS[(idx + delta) % len(FACTION_IDS)]
+
+    def _faction_for(self, color: str) -> str:
+        return self.white_faction if color == "w" else self.black_faction
+
+    def _piece_label(self, piece: str) -> str:
+        fac = self._faction_for(piece[0])
+        return PIECE_NAMES_BY_FACTION.get(fac, PIECE_NAMES_BY_FACTION["pandas"]).get(piece[1], piece)
+
+    def _filtered_legal_moves(self, color: Optional[str] = None) -> List[Move]:
+        c = self.game.turn if color is None else color
+        raw = self.game.get_legal_moves(c)
+        if c == self.game.turn:
+            return self.powers.filter_legal_moves(self.game, raw)
+        return raw
+
+    def _filtered_legal_moves_from(self, r: int, c: int) -> List[Move]:
+        p = self.game.board[r][c]
+        if p is None or p[0] != self.game.turn:
+            return []
+        return [m for m in self._filtered_legal_moves(self.game.turn) if m.fr == r and m.fc == c]
+
     # =========================================================================
     # INICIO DE PARTIDAS
     # =========================================================================
@@ -225,6 +266,7 @@ class AjedrezPandaApp:
     ) -> None:
         self.mode = mode
         self.game = ChessGame()
+        self.powers.reset(POWER_MODES[self.power_mode_idx]["id"])
         self.white_name = white_name
         self.black_name = black_name
         self.local_color = local_color
@@ -247,11 +289,13 @@ class AjedrezPandaApp:
         self._ai_generation += 1
         self._hint_computing = False
         self._hint_result = None
+        self.last_power_fx_payload = None
         self.state = self.STATE_PLAYING
         self.game_id += 1
         self._last_applied_lan_fen = self.game.to_fen()
         self.sound.play("connect")
-        self._set_status(f"¡Empieza {self.white_name} (Blancas)!", 3.2)
+        wf_lbl = FACTION_BY_ID[self.white_faction]["name"]
+        self._set_status(f"¡Empieza {self.white_name} ({wf_lbl})! R2 = Poder", 3.6)
 
         if self.mode == self.MODE_LAN_HOST and self.lan_host is not None:
             self._host_broadcast_state(phase="PLAYING")
@@ -271,7 +315,7 @@ class AjedrezPandaApp:
         return self.white_name if self.game.turn == "w" else self.black_name
 
     # =========================================================================
-    # RED LAN: CONSTRUCCIÓN Y APLICACIÓN DE ESTADO
+    # RED LAN: CONSTRUCCIÓN Y APLICACIÓN DE ESTADO (MISMAS PIEZAS Y PODERES EN AMBAS R36)
     # =========================================================================
     def _build_lan_state(self, phase: str) -> dict:
         lm = self.game.last_move
@@ -291,11 +335,15 @@ class AjedrezPandaApp:
             "san": self.game.san_history[-12:],
             "wn": self.white_name,
             "bn": self.black_name,
+            "wf": self.white_faction,
+            "bf": self.black_faction,
             "hc": self.local_color or "w",
             "clk_on": self.clock_enabled,
             "cw": round(self.clocks["w"], 2),
             "cb": round(self.clocks["b"], 2),
             "hints": self.hints_allowed,
+            "pw": self.powers.to_dict(),
+            "pfx": self.last_power_fx_payload,
             "res": self.game.result,
             "rr": self.game.result_reason,
             "do": self.draw_offer_from,
@@ -310,6 +358,14 @@ class AjedrezPandaApp:
         self.lan_host.send_state(self._build_lan_state(phase), bump_seq=bump_seq)
 
     def _apply_lan_state_on_client(self, st: dict) -> None:
+        # Sincronizar ejércitos siempre (incluso en Lobby para ver los avatares elegidos)
+        wf = str(st.get("wf", self.white_faction))
+        bf = str(st.get("bf", self.black_faction))
+        if wf in FACTION_BY_ID:
+            self.white_faction = wf
+        if bf in FACTION_BY_ID:
+            self.black_faction = bf
+
         phase = st.get("phase", "LOBBY")
         if phase == "LOBBY":
             return
@@ -345,6 +401,24 @@ class AjedrezPandaApp:
         self.rematch_host = bool(st.get("rh", False))
         self.rematch_client = bool(st.get("rc", False))
 
+        # Sincronizar cargas, escudos y aturdimientos de los Dioses
+        if isinstance(st.get("pw"), dict):
+            self.powers.from_dict(st["pw"])
+
+        # Efecto visual y sonoro de Poder Divino en ambas consolas
+        pfx = st.get("pfx")
+        if isinstance(pfx, dict):
+            pseq = int(pfx.get("seq", 0))
+            if pseq > self._last_applied_lan_pfx_seq:
+                self._last_applied_lan_pfx_seq = pseq
+                sqs = [(int(a[0]), int(a[1])) for a in pfx.get("sq", []) if len(a) == 2]
+                kind = str(pfx.get("k", "P"))
+                pcol = GOD_POWERS.get(kind, GOD_POWERS["P"])["color"]
+                lbl = str(pfx.get("lbl", "¡PODER DIVINO!"))
+                self.ui.trigger_power_fx(sqs, self.flipped, pcol, lbl)
+                self.sound.play("power")
+                self._set_status(str(pfx.get("msg", lbl)), 3.2)
+
         # Emote remoto
         em = st.get("em")
         if isinstance(em, dict):
@@ -377,7 +451,7 @@ class AjedrezPandaApp:
                         promotion=lm.get("promo"),
                         san=str(lm.get("san", "")),
                     )
-                    self.ui.trigger_move_anim(moved_p, fr, fc, tr, tc)
+                    self.ui.trigger_move_anim(moved_p, self._faction_for(moved_p[0]), fr, fc, tr, tc)
                     if self.game.is_in_check(self.game.turn):
                         self.sound.play("check")
                         self.ui.spawn_burst(tr, tc, self.flipped, (255, 76, 86), 18)
@@ -390,7 +464,6 @@ class AjedrezPandaApp:
                     else:
                         self.sound.play("move")
 
-        # Sincronizar resultado forzado (rendición, tablas acordadas, tiempo)
         res = st.get("res")
         if res is not None and self.game.result is None:
             self.game.result = res
@@ -399,16 +472,18 @@ class AjedrezPandaApp:
             self._on_game_finished()
 
     # =========================================================================
-    # EJECUCIÓN DE JUGADAS + EFECTOS
+    # EJECUCIÓN DE JUGADAS Y PODERES DE DIOSES
     # =========================================================================
     def _execute_move_locally(self, move: Move) -> None:
+        mover_color = self.game.turn
         self.game.make_move(move)
+        self.powers.on_move_executed(move, mover_color)
         self.selected_sq = None
         self.legal_targets = {}
         self.hint_move = None
         self.draw_offer_from = None
         moved_piece = self.game.board[move.tr][move.tc] or move.piece
-        self.ui.trigger_move_anim(moved_piece, move.fr, move.fc, move.tr, move.tc)
+        self.ui.trigger_move_anim(moved_piece, self._faction_for(moved_piece[0]), move.fr, move.fc, move.tr, move.tc)
 
         if self.game.result is not None:
             self._on_game_finished()
@@ -419,11 +494,11 @@ class AjedrezPandaApp:
         elif move.promotion:
             self.sound.play("promote")
             self.ui.spawn_burst(move.tr, move.tc, self.flipped, (255, 224, 96), 24)
-            self._set_status("¡Peón Panda coronado!", 2.5)
+            self._set_status("¡Peón ascendido!", 2.5)
         elif move.is_castling:
             self.sound.play("castle")
             self.ui.spawn_burst(move.tr, move.tc, self.flipped, (120, 236, 152), 16)
-            self._set_status("¡Enroque Panda!", 2.2)
+            self._set_status("¡Enroque Real!", 2.2)
         elif move.captured:
             self.sound.play("capture")
             self.ui.spawn_burst(move.tr, move.tc, self.flipped, (255, 174, 72), 18)
@@ -433,6 +508,66 @@ class AjedrezPandaApp:
 
         if self.mode == self.MODE_LAN_HOST:
             self._host_broadcast_state(phase="PLAYING")
+
+    def _activate_god_power_locally(self, r: int, c: int) -> bool:
+        res: PowerResult = self.powers.activate_power(self.game, r, c)
+        if not res.ok:
+            self.sound.play("error")
+            self._set_status(res.message, 2.2)
+            return False
+
+        pcol = GOD_POWERS.get(res.kind, GOD_POWERS["P"])["color"]
+        lbl = f"¡{res.power_name}!"
+        self.ui.trigger_power_fx(res.affected, self.flipped, pcol, lbl)
+        self.sound.play("power")
+        self._set_status(res.message, 3.6)
+        if res.hint_move is not None:
+            self.hint_move = res.hint_move
+
+        # Refrescar movimientos legales si estaba seleccionada esa pieza
+        if self.selected_sq is not None:
+            moves = self._filtered_legal_moves_from(self.selected_sq[0], self.selected_sq[1])
+            self.legal_targets = {}
+            for m in moves:
+                key = (m.tr, m.tc)
+                if key not in self.legal_targets or m.promotion == "Q":
+                    self.legal_targets[key] = m
+
+        if self.mode == self.MODE_LAN_HOST:
+            self.power_fx_seq += 1
+            self.last_power_fx_payload = {
+                "seq": self.power_fx_seq,
+                "k": res.kind,
+                "lbl": lbl,
+                "msg": res.message,
+                "sq": [[sq[0], sq[1]] for sq in res.affected],
+            }
+            self._host_broadcast_state(phase="PLAYING")
+        return True
+
+    def _handle_power_button(self) -> None:
+        if not self._can_local_play_now():
+            self.sound.play("error")
+            self._set_status(f"Espera tu turno ({self._active_turn_name()})", 1.8)
+            return
+        sq = self.selected_sq if self.selected_sq is not None else self.cursor
+        if not self.powers.can_activate(self.game, sq[0], sq[1]):
+            self.sound.play("error")
+            p = self.game.board[sq[0]][sq[1]]
+            if p is None or p[0] != self.game.turn:
+                self._set_status("Apunta a un Dios tuyo y pulsa [R2]", 2.4)
+            elif not self.powers.color_has_powers(self.game.turn):
+                self._set_status("Solo los Dioses Blancos tienen poder aquí", 2.4)
+            else:
+                self._set_status("Poder ya usado (Zeus Rey lo recarga)", 2.4)
+            return
+
+        if self.mode == self.MODE_LAN_CLIENT:
+            if self.lan_client is not None:
+                self.lan_client.send_action("POWER", r=sq[0], c=sq[1])
+                self.sound.play("select")
+        else:
+            self._activate_god_power_locally(sq[0], sq[1])
 
     def _on_game_finished(self) -> None:
         if self.recorded_current_result:
@@ -467,12 +602,19 @@ class AjedrezPandaApp:
         gen = self._ai_generation
         snapshot = self.game.clone()
         lvl = self.setup_ai_level
+        # Copiar filtro de escudos/aturdimientos para la IA
+        pw_snap = GodPowerManager(self.powers.power_mode)
+        pw_snap.from_dict(self.powers.to_dict())
 
         def worker() -> None:
             ai = PandaAI()
             t0 = time.monotonic()
-            mv = ai.choose_move(snapshot, level=lvl, time_budget=0.80)
-            # Pequeña pausa natural para que Iker vea su jugada antes de que la IA responda
+            mv = ai.choose_move(
+                snapshot,
+                level=lvl,
+                time_budget=0.80,
+                legal_filter=pw_snap.filter_legal_moves,
+            )
             rem = 0.35 - (time.monotonic() - t0)
             if rem > 0:
                 time.sleep(rem)
@@ -490,7 +632,7 @@ class AjedrezPandaApp:
         if not self._can_local_play_now() or self._hint_computing:
             return
         self._hint_computing = True
-        self._set_status("Maestro Panda pensando pista...", 2.0)
+        self._set_status("Oráculo pensando pista...", 2.0)
         snap = self.game.clone()
         gen = self._ai_generation
 
@@ -550,7 +692,7 @@ class AjedrezPandaApp:
             self._set_status(f"Error Wi-Fi: {exc}", 4.0)
             self.sound.play("error")
             return
-        self.lobby_row = 4
+        self.lobby_row = 5
         self.state = self.STATE_HOST_LOBBY
 
     def _open_join_lobby(self) -> None:
@@ -580,39 +722,54 @@ class AjedrezPandaApp:
             return
 
         if inp.dy != 0:
-            self.lobby_row = (self.lobby_row + inp.dy) % 5
+            self.lobby_row = (self.lobby_row + inp.dy) % 6
             self.sound.play("cursor")
+
+        changed = False
         if inp.dx != 0:
             if self.lobby_row == 0:
-                self.host_is_papa = not self.host_is_papa
-                self.sound.play("select")
+                self.white_faction = self._cycle_faction(self.white_faction, inp.dx)
+                changed = True
             elif self.lobby_row == 1:
-                self.iker_color_mode = (self.iker_color_mode + inp.dx) % 3
-                self.sound.play("select")
+                self.black_faction = self._cycle_faction(self.black_faction, inp.dx)
+                changed = True
             elif self.lobby_row == 2:
-                self.clock_idx = (self.clock_idx + inp.dx) % len(CLOCK_OPTIONS)
-                self.sound.play("select")
+                self.power_mode_idx = (self.power_mode_idx + inp.dx) % len(POWER_MODES)
+                changed = True
             elif self.lobby_row == 3:
-                self.hints_allowed = not self.hints_allowed
+                if inp.dx > 0:
+                    self.iker_color_mode = (self.iker_color_mode + 1) % 3
+                else:
+                    self.host_is_papa = not self.host_is_papa
+                changed = True
+            elif self.lobby_row == 4:
+                self.clock_idx = (self.clock_idx + inp.dx) % len(CLOCK_OPTIONS)
+                changed = True
+            if changed:
                 self.sound.play("select")
+                if self.lan_host.client_connected:
+                    self._host_broadcast_state(phase="LOBBY")
 
         if inp.confirm:
-            if self.lobby_row == 4:
+            if self.lobby_row == 5:
                 if self.lan_host.client_connected:
                     self._launch_lan_match()
                 else:
                     self.sound.play("error")
             else:
-                # También permite alternar con A
                 if self.lobby_row == 0:
-                    self.host_is_papa = not self.host_is_papa
+                    self.white_faction = self._cycle_faction(self.white_faction, 1)
                 elif self.lobby_row == 1:
-                    self.iker_color_mode = (self.iker_color_mode + 1) % 3
+                    self.black_faction = self._cycle_faction(self.black_faction, 1)
                 elif self.lobby_row == 2:
-                    self.clock_idx = (self.clock_idx + 1) % len(CLOCK_OPTIONS)
+                    self.power_mode_idx = (self.power_mode_idx + 1) % len(POWER_MODES)
                 elif self.lobby_row == 3:
-                    self.hints_allowed = not self.hints_allowed
+                    self.host_is_papa = not self.host_is_papa
+                elif self.lobby_row == 4:
+                    self.clock_idx = (self.clock_idx + 1) % len(CLOCK_OPTIONS)
                 self.sound.play("select")
+                if self.lan_host.client_connected:
+                    self._host_broadcast_state(phase="LOBBY")
 
     def _launch_lan_match(self, swap_prev: bool = False) -> None:
         if swap_prev:
@@ -685,7 +842,7 @@ class AjedrezPandaApp:
                 self.sound.play("select")
 
     def _update_local_setup(self, inp: InputFrame) -> None:
-        max_rows = 5 if self.setup_vs_ai else 4
+        max_rows = 6
         if inp.cancel:
             self.sound.play("cursor")
             self.state = self.STATE_TITLE
@@ -694,29 +851,33 @@ class AjedrezPandaApp:
             self.setup_row = (self.setup_row + inp.dy) % max_rows
             self.sound.play("cursor")
         if inp.dx != 0:
-            if self.setup_vs_ai:
-                if self.setup_row == 0:
-                    self.setup_player_idx = (self.setup_player_idx + inp.dx) % 2
-                elif self.setup_row == 1:
-                    self.setup_color_idx = (self.setup_color_idx + inp.dx) % 2
-                elif self.setup_row == 2:
+            if self.setup_row == 0:
+                self.white_faction = self._cycle_faction(self.white_faction, inp.dx)
+            elif self.setup_row == 1:
+                self.black_faction = self._cycle_faction(self.black_faction, inp.dx)
+            elif self.setup_row == 2:
+                self.power_mode_idx = (self.power_mode_idx + inp.dx) % len(POWER_MODES)
+            elif self.setup_row == 3:
+                if self.setup_vs_ai:
+                    if inp.dx > 0:
+                        self.setup_color_idx = 1 - self.setup_color_idx
+                    else:
+                        self.setup_player_idx = 1 - self.setup_player_idx
+                else:
+                    self.setup_color_idx = 1 - self.setup_color_idx
+            elif self.setup_row == 4:
+                if self.setup_vs_ai:
                     self.setup_ai_level = (self.setup_ai_level + inp.dx) % len(AI_LEVELS)
-                elif self.setup_row == 3:
+                else:
                     self.clock_idx = (self.clock_idx + inp.dx) % len(CLOCK_OPTIONS)
-                self.sound.play("select")
-            else:
-                if self.setup_row == 0:
-                    self.setup_color_idx = (self.setup_color_idx + inp.dx) % 2
-                elif self.setup_row == 2:
-                    self.clock_idx = (self.clock_idx + inp.dx) % len(CLOCK_OPTIONS)
-                self.sound.play("select")
+            self.sound.play("select")
 
         if inp.confirm:
             if self.setup_row == max_rows - 1:
                 csecs = CLOCK_OPTIONS[self.clock_idx][0]
                 if self.setup_vs_ai:
                     pname = "IKER" if self.setup_player_idx == 0 else "PAPÁ"
-                    ai_name = f"PANDA {AI_LEVELS[self.setup_ai_level]['name'].split()[0]}"
+                    ai_name = f"IA {AI_LEVELS[self.setup_ai_level]['name'].split()[0]}"
                     if self.setup_color_idx == 0:
                         self._start_match(self.MODE_VS_AI, pname, ai_name, "w", csecs)
                     else:
@@ -726,20 +887,18 @@ class AjedrezPandaApp:
                     bname = "PAPÁ" if self.setup_color_idx == 0 else "IKER"
                     self._start_match(self.MODE_LOCAL_2P, wname, bname, None, csecs)
             else:
-                # Alternar fila actual con A
-                if self.setup_vs_ai:
-                    if self.setup_row == 0:
-                        self.setup_player_idx = 1 - self.setup_player_idx
-                    elif self.setup_row == 1:
-                        self.setup_color_idx = 1 - self.setup_color_idx
-                    elif self.setup_row == 2:
-                        self.setup_ai_level = (self.setup_ai_level + 1) % len(AI_LEVELS)
-                    elif self.setup_row == 3:
+                if self.setup_row == 0:
+                    self.white_faction = self._cycle_faction(self.white_faction, 1)
+                elif self.setup_row == 1:
+                    self.black_faction = self._cycle_faction(self.black_faction, 1)
+                elif self.setup_row == 2:
+                    self.power_mode_idx = (self.power_mode_idx + 1) % len(POWER_MODES)
+                elif self.setup_row == 3:
+                    self.setup_color_idx = 1 - self.setup_color_idx
+                elif self.setup_row == 4:
+                    if self.setup_vs_ai:
                         self.clock_idx = (self.clock_idx + 1) % len(CLOCK_OPTIONS)
-                else:
-                    if self.setup_row == 0:
-                        self.setup_color_idx = 1 - self.setup_color_idx
-                    elif self.setup_row == 2:
+                    else:
                         self.clock_idx = (self.clock_idx + 1) % len(CLOCK_OPTIONS)
                 self.sound.play("select")
 
@@ -761,7 +920,7 @@ class AjedrezPandaApp:
                     self.sound.play("connect")
                     self._set_status(f"¡{client_name} reconectado!", 2.5)
                     self._host_broadcast_state(phase="PLAYING")
-                elif t == "CLIENT_LEFT" or t == "CLIENT_TIMEOUT":
+                elif t in ("CLIENT_LEFT", "CLIENT_TIMEOUT"):
                     self._set_status("Esperando reconexión Wi-Fi...", 4.0)
                 elif t == "ACTION":
                     k = ev.get("k")
@@ -769,10 +928,18 @@ class AjedrezPandaApp:
                         mv = self.game.find_legal_move(
                             int(ev["fr"]), int(ev["fc"]), int(ev["tr"]), int(ev["tc"]), ev.get("promo")
                         )
-                        if mv is not None:
+                        allowed = self._filtered_legal_moves(client_color)
+                        if mv is not None and any(
+                            m.fr == mv.fr and m.fc == mv.fc and m.tr == mv.tr and m.tc == mv.tc and m.promotion == mv.promotion
+                            for m in allowed
+                        ):
                             self._execute_move_locally(mv)
                         else:
                             self._host_broadcast_state(phase="PLAYING")
+                    elif k == "POWER" and self.game.result is None and self.game.turn == client_color:
+                        pr, pc = int(ev.get("r", -1)), int(ev.get("c", -1))
+                        if 0 <= pr < 8 and 0 <= pc < 8:
+                            self._activate_god_power_locally(pr, pc)
                     elif k == "EMOTE":
                         self._trigger_emote(client_name, int(ev.get("idx", 0)))
                     elif k == "DRAW_OFFER" and self.game.result is None:
@@ -836,7 +1003,6 @@ class AjedrezPandaApp:
             self._set_status(f"Es turno de {self._active_turn_name()}", 1.8)
             return
 
-        # 1. Si ya hay una pieza seleccionada y la casilla es destino legal -> mover!
         if self.selected_sq is not None and (r, c) in self.legal_targets:
             fr, fc = self.selected_sq
             if self.game.is_promotion_move(fr, fc, r, c):
@@ -847,30 +1013,34 @@ class AjedrezPandaApp:
             self._submit_player_move(fr, fc, r, c, None)
             return
 
-        # 2. Si tocamos la misma pieza seleccionada -> deseleccionar
         if self.selected_sq == (r, c):
             self.selected_sq = None
             self.legal_targets = {}
             self.sound.play("cursor")
             return
 
-        # 3. Seleccionar una pieza propia
         p = self.game.board[r][c]
         if p is not None and p[0] == self.game.turn:
-            moves = self.game.get_legal_moves_from(r, c)
+            moves = self._filtered_legal_moves_from(r, c)
             if moves:
                 self.selected_sq = (r, c)
-                # Si hay promoción en la misma casilla destino, guardamos la opción Dama como representativa
                 self.legal_targets = {}
                 for m in moves:
                     key = (m.tr, m.tc)
                     if key not in self.legal_targets or m.promotion == "Q":
                         self.legal_targets[key] = m
                 self.sound.play("select")
-                self._set_status(f"{PIECE_NAMES_ES[p[1]]} — {len(self.legal_targets)} jugadas", 2.0)
+                if self.powers.charges_for(p) > 0:
+                    pname = GOD_POWERS[p[1]]["power_name"]
+                    self._set_status(f"{self._piece_label(p)} • [R2] {pname}", 3.0)
+                else:
+                    self._set_status(f"{self._piece_label(p)} — {len(self.legal_targets)} jugadas", 2.0)
             else:
                 self.sound.play("error")
-                self._set_status("Esa pieza no tiene jugadas legales", 1.8)
+                if self.powers.stuns.get((r, c)) == self.game.turn:
+                    self._set_status("¡Pieza aturdida por Poder Divino este turno!", 2.4)
+                else:
+                    self._set_status("Esa pieza no tiene jugadas legales", 1.8)
         else:
             self.selected_sq = None
             self.legal_targets = {}
@@ -878,14 +1048,21 @@ class AjedrezPandaApp:
     def _jump_to_movable_piece(self, step: int) -> None:
         if not self._can_local_play_now():
             return
-        squares = self.game.get_movable_squares()
-        if not squares:
+        seen = []
+        seen_set = set()
+        for m in self._filtered_legal_moves(self.game.turn):
+            sq = (m.fr, m.fc)
+            if sq not in seen_set:
+                seen_set.add(sq)
+                seen.append(sq)
+        seen.sort()
+        if not seen:
             return
-        if self.cursor in squares:
-            idx = (squares.index(self.cursor) + step) % len(squares)
+        if self.cursor in seen:
+            idx = (seen.index(self.cursor) + step) % len(seen)
         else:
-            idx = 0 if step > 0 else len(squares) - 1
-        self.cursor = squares[idx]
+            idx = 0 if step > 0 else len(seen) - 1
+        self.cursor = seen[idx]
         self.selected_sq = None
         self.legal_targets = {}
         self.sound.play("cursor")
@@ -900,7 +1077,7 @@ class AjedrezPandaApp:
             items.append(("GIRAR TABLERO", "flip"))
         items.append((f"TEMA: {BOARD_THEMES[self.theme_idx]['name']}", "theme"))
         items.append((f"LETRAS PIEZAS: {'SÍ' if self.show_letters else 'NO'}", "letters"))
-        items.append((f"MÚSICA BAMBÚ: {'SÍ' if self.sound.music_on else 'NO'}", "music"))
+        items.append((f"MÚSICA: {'SÍ' if self.sound.music_on else 'NO'}", "music"))
         items.append((f"SONIDOS SFX: {'SÍ' if self.sound.sfx_on else 'NO'}", "sfx"))
         if is_lan:
             items.append(("RENDIRSE", "resign"))
@@ -910,10 +1087,8 @@ class AjedrezPandaApp:
         return items
 
     def _update_playing(self, dt: float, inp: InputFrame) -> None:
-        # 1. Red Wi-Fi LAN siempre activa incluso con modales abiertos
         self._poll_network_in_game()
 
-        # 2. Reloj de partida (el Host o el modo Local descuenta el tiempo)
         if self.clock_enabled and self.game.result is None and self.mode != self.MODE_LAN_CLIENT:
             self.clocks[self.game.turn] = max(0.0, self.clocks[self.game.turn] - dt)
             if self.clocks[self.game.turn] <= 0.0:
@@ -922,12 +1097,11 @@ class AjedrezPandaApp:
                 if self.mode == self.MODE_LAN_HOST:
                     self._host_broadcast_state(phase="PLAYING")
 
-        # 3. Consumir resultado de IA o Pista en segundo plano
         if self._hint_result is not None:
             self.hint_move = self._hint_result
             self._hint_result = None
             self.sound.play("select")
-            self._set_status("¡Pista del Maestro Panda lista!", 2.5)
+            self._set_status("¡Pista divina lista!", 2.5)
 
         if self._ai_result_move is not None:
             mv = self._ai_result_move
@@ -939,7 +1113,6 @@ class AjedrezPandaApp:
 
         self._start_ai_turn_if_needed()
 
-        # Timers visuales
         if self.status_ttl > 0:
             self.status_ttl = max(0.0, self.status_ttl - dt)
             if self.status_ttl == 0:
@@ -949,13 +1122,12 @@ class AjedrezPandaApp:
             ttl -= dt
             self.active_emote = (s, m, tx, ttl) if ttl > 0 else None
 
-        # 4. Atajos globales rápidos
         if inp.cycle_theme:
             self._cycle_theme()
         if inp.toggle_letters:
             self._toggle_letters()
 
-        # 5. Modal: Fin de partida
+        # Modal: Fin de partida
         if self.game.result is not None:
             if inp.confirm:
                 if self.mode == self.MODE_LAN_HOST:
@@ -984,7 +1156,7 @@ class AjedrezPandaApp:
                 self.sound.play("cursor")
             return
 
-        # 6. Modal: Propuesta de tablas entrante en LAN
+        # Modal: Propuesta de tablas en LAN
         if self.draw_offer_from is not None and self.draw_offer_from != self.local_color:
             if inp.confirm:
                 if self.mode == self.MODE_LAN_HOST:
@@ -1005,7 +1177,7 @@ class AjedrezPandaApp:
                 self.sound.play("cursor")
             return
 
-        # 7. Modal: Coronación de peón
+        # Modal: Coronación
         if self.promo_pending is not None:
             if inp.dx != 0:
                 self.promo_idx = (self.promo_idx + inp.dx) % 4
@@ -1020,7 +1192,7 @@ class AjedrezPandaApp:
                 self.sound.play("cursor")
             return
 
-        # 8. Modal: Emotes Panda
+        # Modal: Emotes
         if self.emote_open:
             if inp.dx != 0:
                 self.emote_idx = (self.emote_idx + inp.dx) % len(PANDA_EMOTES)
@@ -1041,7 +1213,7 @@ class AjedrezPandaApp:
                 self.sound.play("cursor")
             return
 
-        # 9. Modal: Menú Pausa
+        # Modal: Menú Pausa
         if self.paused:
             items = self._pause_menu_items()
             if inp.pause or inp.cancel:
@@ -1101,7 +1273,7 @@ class AjedrezPandaApp:
                     self.sound.play("cursor")
             return
 
-        # 10. Controles normales de tablero
+        # Controles normales del tablero
         if inp.pause:
             self.paused = True
             self.pause_idx = 0
@@ -1123,6 +1295,9 @@ class AjedrezPandaApp:
         elif inp.next_piece:
             self._jump_to_movable_piece(1)
             self._send_cursor_if_changed()
+
+        if inp.use_power:
+            self._handle_power_button()
 
         if inp.hint:
             self._request_hint()
@@ -1173,7 +1348,13 @@ class AjedrezPandaApp:
     def _render(self) -> None:
         if self.state == self.STATE_TITLE:
             self.title_rects = self.ui.draw_title(
-                self.theme_idx, self.title_idx, self.title_items, self.saves.data, self.local_ip
+                self.theme_idx,
+                self.title_idx,
+                self.title_items,
+                self.saves.data,
+                self.local_ip,
+                white_faction=self.white_faction,
+                black_faction=self.black_faction,
             )
         elif self.state == self.STATE_HOST_LOBBY:
             host_name = "PAPÁ" if self.host_is_papa else "IKER"
@@ -1185,15 +1366,19 @@ class AjedrezPandaApp:
                 host_name=host_name,
                 guest_name=guest_name,
                 iker_color_mode=self.iker_color_mode,
+                white_faction=self.white_faction,
+                black_faction=self.black_faction,
+                power_mode_idx=self.power_mode_idx,
                 clock_idx=self.clock_idx,
-                hints_allowed=self.hints_allowed,
                 cursor_row=self.lobby_row,
             )
         elif self.state == self.STATE_JOIN_LOBBY:
             h_info = self.lan_client.host_info if self.lan_client else {}
             h_sum = ""
             if h_info:
-                h_sum = f"Sala de {h_info.get('host', 'PAPÁ')} vs {h_info.get('guest', 'IKER')}"
+                wf_n = FACTION_BY_ID[self.white_faction]["name"]
+                bf_n = FACTION_BY_ID[self.black_faction]["name"]
+                h_sum = f"Sala de {h_info.get('host', 'PAPÁ')} • {wf_n} vs {bf_n}"
             self.ui.draw_join_lobby(
                 theme_idx=self.theme_idx,
                 status_text=self.lan_client.status_text if self.lan_client else "BUSCANDO...",
@@ -1203,6 +1388,7 @@ class AjedrezPandaApp:
                 ip_octets=self.ip_octets,
                 octet_idx=self.octet_idx,
                 host_summary=h_sum,
+                white_faction=self.white_faction,
             )
         elif self.state == self.STATE_LOCAL_SETUP:
             pname = "IKER" if self.setup_player_idx == 0 else "PAPÁ"
@@ -1211,6 +1397,9 @@ class AjedrezPandaApp:
                 vs_ai=self.setup_vs_ai,
                 player_name=pname,
                 human_color_idx=self.setup_color_idx,
+                white_faction=self.white_faction,
+                black_faction=self.black_faction,
+                power_mode_idx=self.power_mode_idx,
                 ai_level=self.setup_ai_level,
                 clock_idx=self.clock_idx,
                 cursor_row=self.setup_row,
@@ -1229,8 +1418,12 @@ class AjedrezPandaApp:
 
             banner = self.status_msg
             if not banner and self.game.result is None:
+                focus_sq = self.selected_sq if self.selected_sq is not None else self.cursor
+                fp = self.game.board[focus_sq[0]][focus_sq[1]]
                 if self.game.is_in_check(self.game.turn):
                     banner = f"¡JAQUE a {self._active_turn_name()}!"
+                elif self._can_local_play_now() and fp is not None and fp[0] == self.game.turn and self.powers.charges_for(fp) > 0:
+                    banner = f"[R2] {GOD_POWERS[fp[1]]['power_name']} ({self._piece_label(fp)})"
                 elif self._can_local_play_now():
                     banner = f"¡Tu turno, {self._active_turn_name()}!"
                 else:
@@ -1247,6 +1440,9 @@ class AjedrezPandaApp:
                 remote_cursor=remote_cur,
                 white_name=self.white_name,
                 black_name=self.black_name,
+                white_faction=self.white_faction,
+                black_faction=self.black_faction,
+                powers=self.powers,
                 clocks=self.clocks,
                 clock_enabled=self.clock_enabled,
                 show_letters=self.show_letters,
@@ -1258,9 +1454,9 @@ class AjedrezPandaApp:
             )
 
             if self.promo_pending is not None:
-                self.ui.draw_promotion_modal(self.theme_idx, self.game.turn, self.promo_idx)
+                self.ui.draw_promotion_modal(self.theme_idx, self.game.turn, self._faction_for(self.game.turn), self.promo_idx)
             elif self.emote_open:
-                self.ui.draw_emote_modal(self.theme_idx, self.emote_idx)
+                self.ui.draw_emote_modal(self.theme_idx, self.emote_idx, faction=self._faction_for(self.local_color or "w"))
             elif self.draw_offer_from is not None and self.draw_offer_from != self.local_color:
                 from_n = self.white_name if self.draw_offer_from == "w" else self.black_name
                 self.ui.draw_draw_offer_modal(self.theme_idx, from_n)
@@ -1271,10 +1467,12 @@ class AjedrezPandaApp:
                 if self.game.result == "draw":
                     hl = "¡EMPATE!"
                     wcol = None
+                    wfac = self.white_faction
                 else:
                     wname = self.white_name if self.game.result == "w" else self.black_name
                     hl = f"¡GANÓ {wname}!"
                     wcol = self.game.result
+                    wfac = self._faction_for(wcol)
                 rstat = ""
                 if is_lan:
                     if self.rematch_host and not self.rematch_client:
@@ -1282,7 +1480,7 @@ class AjedrezPandaApp:
                     elif self.rematch_client and not self.rematch_host:
                         rstat = "¡Rival pide revancha! Pulsa A para aceptar"
                 self.ui.draw_gameover_modal(
-                    self.theme_idx, hl, self.game.result_reason, wcol, self.saves.data, is_lan, rstat
+                    self.theme_idx, hl, self.game.result_reason, wcol, wfac, self.saves.data, is_lan, rstat
                 )
 
         dw, dh = self.display.get_size()

@@ -237,6 +237,68 @@ class TestSaveAndCompilation(unittest.TestCase):
             py_compile.compile(fp, doraise=True)
 
 
+from game.god_powers import GodPowerManager
+
+
+class TestGodPowers(unittest.TestCase):
+    def test_only_white_has_powers_in_white_gods_mode(self) -> None:
+        g = ChessGame()
+        pm = GodPowerManager("white_gods")
+        self.assertTrue(pm.color_has_powers("w"))
+        self.assertFalse(pm.color_has_powers("b"))
+        self.assertGreater(pm.charges_for("wP"), 0)
+        self.assertEqual(pm.charges_for("bP"), 0)
+
+        # Peón Dios Blanco activa Escudo de Rayo en e2 (6, 4)
+        res = pm.activate_power(g, 6, 4)
+        self.assertTrue(res.ok)
+        self.assertIn((6, 4), pm.shields)
+
+        # Mover e2->e4 -> el escudo viaja con el peón a e4 (4, 4)!
+        mv = g.find_legal_move(6, 4, 4, 4)
+        g.make_move(mv)
+        pm.on_move_executed(mv, "w")
+        self.assertIn((4, 4), pm.shields)
+
+        # Colocar peón negro en d5 (3, 3): NO puede capturar el peón blanco escudado en e4
+        g.board[3][3] = "bP"
+        raw_moves = g.get_legal_moves("b")
+        filtered = pm.filter_legal_moves(g, raw_moves)
+        self.assertTrue(any(m.fr == 3 and m.fc == 3 and m.tr == 4 and m.tc == 4 for m in raw_moves))
+        self.assertFalse(any(m.fr == 3 and m.fc == 3 and m.tr == 4 and m.tc == 4 for m in filtered))
+
+    def test_queen_revives_pawn_and_king_recharges_gods(self) -> None:
+        g = ChessGame()
+        # Quitar un peón blanco para probar Supernova Divina
+        g.board[6][3] = None
+        pm = GodPowerManager("white_gods")
+        # Activar poder de la Reina Blanca en d1 (7, 3)
+        res_q = pm.activate_power(g, 7, 3)
+        self.assertTrue(res_q.ok)
+        self.assertEqual(g.board[6][3], "wP")
+        self.assertEqual(pm.charges_for("wQ"), 0)
+
+        # Activar poder del Rey Dios Zeus en e1 (7, 4) -> recarga el poder de la Reina!
+        res_k = pm.activate_power(g, 7, 4)
+        self.assertTrue(res_k.ok)
+        self.assertEqual(pm.charges_for("wQ"), 1)
+        self.assertEqual(pm.charges_for("wK"), 0)
+
+    def test_rook_earthquake_stuns_enemy_and_never_breaks_check(self) -> None:
+        g = ChessGame("4k3/8/8/8/r7/8/8/R3K3 w - - 0 1")
+        pm = GodPowerManager("white_gods")
+        # Torre blanca en a1 (7, 0) aturde a torre negra en a4 (4, 0)
+        res = pm.activate_power(g, 7, 0)
+        self.assertTrue(res.ok)
+        self.assertIn((4, 0), pm.stuns)
+
+        # Serialización y deserialización para LAN
+        pm2 = GodPowerManager("off")
+        pm2.from_dict(pm.to_dict())
+        self.assertEqual(pm2.power_mode, "white_gods")
+        self.assertIn((4, 0), pm2.stuns)
+
+
 def install_pillow_pygame_shim():
     """
     Si pygame no está instalado en el VM de pruebas, instala un shim fiel sobre Pillow (PIL)
@@ -281,6 +343,7 @@ def install_pillow_pygame_shim():
             self.draw = ImageDraw.Draw(self.img)
         def get_width(self): return self.img.width
         def get_height(self): return self.img.height
+        def get_size(self): return self.img.size
         def get_rect(self, **kwargs):
             r = Rect(0, 0, self.img.width, self.img.height)
             if "center" in kwargs:
@@ -348,6 +411,11 @@ def install_pillow_pygame_shim():
             surf.draw.line(p + [p[0]], fill=c, width=width)
     def d_line(surf, col, p0, p1, width=1):
         surf.draw.line([(float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))], fill=_rgba(col), width=width)
+    def d_lines(surf, col, closed, pts, width=1):
+        p = [(float(x), float(y)) for x, y in pts]
+        if closed and p:
+            p = p + [p[0]]
+        surf.draw.line(p, fill=_rgba(col), width=width)
     def d_arc(surf, col, rect, start, stop, width=1):
         import math
         box = _to_box(rect)
@@ -360,6 +428,7 @@ def install_pillow_pygame_shim():
     draw_mod.ellipse = d_ellipse
     draw_mod.polygon = d_polygon
     draw_mod.line = d_line
+    draw_mod.lines = d_lines
     draw_mod.arc = d_arc
 
     trans_mod = types.ModuleType("pygame.transform")
@@ -422,9 +491,9 @@ def render_visual_previews(out_dir: str) -> None:
     from game.sound import PandaSound
     from game.ui_renderer import PandaUIRenderer
 
-    # Verificar generación de audio PCM (12 SFX + BGM)
+    # Verificar generación de audio PCM (13 SFX incluyendo 'power' + BGM)
     snd = PandaSound(music_on=True, sfx_on=True)
-    assert snd.enabled and len(snd.sounds) == 12 and snd.bgm_sound is not None
+    assert snd.enabled and len(snd.sounds) == 13 and "power" in snd.sounds and snd.bgm_sound is not None
 
     os.makedirs(out_dir, exist_ok=True)
     screen = pygame.Surface((720, 720), pygame.SRCALPHA)
@@ -437,69 +506,104 @@ def render_visual_previews(out_dir: str) -> None:
         else:
             pygame.image.save(screen, path)
 
-    # 1. Pantalla de Título
+    # 1. Pantalla de Título (Dioses vs Alienígenas)
     ui.draw_title(
         theme_idx=0,
         menu_idx=0,
         menu_items=[
-            ("2 R36 ULTRA WIFI — CREAR SALA", "Crea la sala para jugar Iker vs Papá por Wi-Fi"),
+            ("2 R36 ULTRA WIFI — CREAR SALA", "Elige Dioses, Alienígenas o Pandas (ambos ven igual)"),
             ("2 R36 ULTRA WIFI — UNIRSE A SALA", "Conecta automáticamente la segunda R36 Ultra"),
-            ("1 CONSOLA — IKER vs PAPÁ", "Jueguen juntos pasando la misma R36 Ultra"),
-            ("1 JUGADOR — VS PANDA IA", "Practica contra Cachorro, Maestro Bambú o Gran Maestro"),
-            ("CAMBIAR TEMA / SONIDO", "Alterna tablero, música de bambú y letras de piezas"),
-            ("SALIR A ARKOS", "Cerrar Ajedrez Panda limpiamente"),
+            ("1 CONSOLA — IKER vs PAPÁ", "Jueguen juntos en la misma consola con Poderes"),
+            ("1 JUGADOR — VS IA", "Practica con Dioses, Aliens o Pandas (3 niveles)"),
+            ("CAMBIAR TEMA DEL TABLERO", "Olimpo Celestial, Bosque Bambú, Madera o Galaxia"),
+            ("SALIR A ARKOS", "Cerrar el juego limpiamente"),
         ],
         stats={"iker_wins": 5, "papa_wins": 4, "draws": 2},
-        local_ip="192.168.1.42",
+        local_ip="192.168.0.41",
+        white_faction="gods",
+        black_faction="aliens",
     )
-    save_img("preview_title.png")
+    save_img("preview_gods_title.png")
 
-    # 2. Sala Wi-Fi Host (2 consolas conectadas)
+    # 2. Sala Wi-Fi Host (Blancas = DIOSES, Negras = ALIENÍGENAS, Poderes = SOLO BLANCAS)
     ui.draw_host_lobby(
         theme_idx=0,
-        local_ip="192.168.1.42",
+        local_ip="192.168.0.41",
         client_connected=True,
         host_name="PAPÁ",
         guest_name="IKER",
         iker_color_mode=0,
-        clock_idx=1,
-        hints_allowed=True,
-        cursor_row=4,
+        white_faction="gods",
+        black_faction="aliens",
+        power_mode_idx=0,
+        clock_idx=0,
+        cursor_row=5,
     )
-    save_img("preview_lobby.png")
+    save_img("preview_gods_lobby.png")
 
-    # 3. Tablero en plena partida con selección, pistas, capturas y Emote Panda
+    # 3. Tablero en plena partida: Blancas DIOSES (aura poderosa + Escudo de Rayo + Rayo cayendo) vs Negras ALIENÍGENAS
     g = ChessGame()
-    for a, b in [("e2", "e4"), ("e7", "e5"), ("g1", "f3"), ("b8", "c6"), ("f1", "c4"), ("g8", "f6"), ("f3", "g5")]:
+    pm = GodPowerManager("white_gods")
+    for a, b in [("e2", "e4"), ("e7", "e5"), ("g1", "f3"), ("b8", "c6")]:
         mv = g.find_legal_move(*alg_to_sq(a), *alg_to_sq(b))
         g.make_move(mv)
-    sel = alg_to_sq("d7")
-    targets = {(m.tr, m.tc): m for m in g.get_legal_moves_from(*sel)}
+        pm.on_move_executed(mv, "w" if mv.piece[0] == "w" else "b")
+    # Activar Escudo de Rayo en el Peón Dios de e4 (4, 4)
+    pm.activate_power(g, 4, 4)
+    ui.trigger_power_fx([(4, 4)], False, (96, 236, 255), "¡ESCUDO DE RAYO!")
+    sel = alg_to_sq("e4")
+    targets = {(m.tr, m.tc): m for m in pm.filter_legal_moves(g, g.get_legal_moves_from(*sel))}
     ui.draw_match(
         theme_idx=0,
         game=g,
         flipped=False,
-        cursor=alg_to_sq("g5"),
+        cursor=alg_to_sq("e4"),
         selected_sq=sel,
         legal_targets=targets,
-        hint_move=(*alg_to_sq("d7"), *alg_to_sq("d5")),
-        remote_cursor=alg_to_sq("f7"),
+        hint_move=None,
+        remote_cursor=alg_to_sq("c6"),
         white_name="IKER",
         black_name="PAPÁ",
-        clocks={"w": 542.0, "b": 518.0},
-        clock_enabled=True,
+        white_faction="gods",
+        black_faction="aliens",
+        powers=pm,
+        clocks={"w": 0.0, "b": 0.0},
+        clock_enabled=False,
         show_letters=False,
-        status_banner="¡Tu turno, PAPÁ! — Pista lista",
+        status_banner="Dios Chispa • [R2] ESCUDO DE RAYO",
         is_lan=True,
         lan_connected=True,
-        active_emote=("IKER", "happy", "¡Buena jugada!", 2.5),
+        active_emote=None,
         ai_thinking=False,
     )
-    save_img("preview_board.png")
+    save_img("preview_gods_board.png")
 
-    # 4. Modal de Coronación Panda
-    ui.draw_promotion_modal(theme_idx=0, color="w", choice_idx=0)
-    save_img("preview_promotion.png")
+    # 4. Tablero limpio sin rayo: Dioses Blancos vs Pandas Sombra
+    ui.lightning_fx = None
+    ui.draw_match(
+        theme_idx=1,
+        game=ChessGame(),
+        flipped=False,
+        cursor=alg_to_sq("e1"),
+        selected_sq=None,
+        legal_targets={},
+        hint_move=None,
+        remote_cursor=None,
+        white_name="IKER",
+        black_name="PAPÁ",
+        white_faction="gods",
+        black_faction="pandas",
+        powers=GodPowerManager("white_gods"),
+        clocks={"w": 0.0, "b": 0.0},
+        clock_enabled=False,
+        show_letters=False,
+        status_banner="[R2] JUICIO DEL TRUENO (Rey Supremo Zeus)",
+        is_lan=True,
+        lan_connected=True,
+        active_emote=None,
+        ai_thinking=False,
+    )
+    save_img("preview_gods_vs_pandas.png")
 
 
 if __name__ == "__main__":

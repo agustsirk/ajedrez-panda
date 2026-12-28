@@ -24,7 +24,8 @@ class InputFrame:
     prev_piece: bool = False     # L1: Saltar a pieza anterior
     next_piece: bool = False     # R1: Saltar a siguiente pieza
     cycle_theme: bool = False    # L2: Cambiar tema del tablero
-    toggle_letters: bool = False # R2: Mostrar/ocultar letras P/T/C/A/D/R
+    use_power: bool = False      # R2: Activar Poder Divino del Dios seleccionado
+    toggle_letters: bool = False # L / Menú: Mostrar/ocultar letras P/T/C/A/D/R
     select_btn: bool = False     # Select: Girar tablero / IP manual
     pause: bool = False          # Start: Menú pausa
     exit_combo: bool = False     # Select + Start al mismo tiempo
@@ -140,7 +141,8 @@ class InputManager:
             "prev_piece": bool(keys[pygame.K_q] or self._joy_btn(joy, 4)),
             "next_piece": bool(keys[pygame.K_e] or self._joy_btn(joy, 5)),
             "cycle_theme": bool(keys[pygame.K_c] or self._joy_btn(joy, 6)),
-            "toggle_letters": bool(keys[pygame.K_l] or self._joy_btn(joy, 7)),
+            "use_power": bool(keys[pygame.K_v] or keys[pygame.K_k] or self._joy_btn(joy, 7)),
+            "toggle_letters": bool(keys[pygame.K_l]),
             "select_btn": bool(keys[pygame.K_f] or keys[pygame.K_TAB] or self._joy_btn(joy, 8)),
             "pause": bool(keys[pygame.K_p] or self._joy_btn(joy, 9)),
         }
@@ -155,6 +157,7 @@ class InputManager:
         frame.prev_piece = rising("prev_piece")
         frame.next_piece = rising("next_piece")
         frame.cycle_theme = rising("cycle_theme")
+        frame.use_power = rising("use_power")
         frame.toggle_letters = rising("toggle_letters")
         frame.select_btn = rising("select_btn")
         frame.pause = rising("pause")

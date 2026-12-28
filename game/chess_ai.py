@@ -139,14 +139,22 @@ class PandaAI:
         self._deadline = 0.0
         self._timed_out = False
 
-    def choose_move(self, game: ChessGame, level: int = 1, time_budget: float = 0.85) -> Optional[Move]:
+    def choose_move(
+        self,
+        game: ChessGame,
+        level: int = 1,
+        time_budget: float = 0.85,
+        legal_filter=None,
+    ) -> Optional[Move]:
         """Devuelve la mejor jugada según el nivel (0=Cachorro, 1=Maestro Bambú, 2=Gran Maestro)."""
         work = game.clone()
         legal = work.get_legal_moves(work.turn)
+        if legal_filter is not None:
+            legal = legal_filter(work, legal)
         if not legal:
             return None
         if len(legal) == 1:
-            return legal[0]
+            return game.find_legal_move(legal[0].fr, legal[0].fc, legal[0].tr, legal[0].tc, legal[0].promotion)
 
         maximizing = work.turn == "w"
         self._deadline = time.monotonic() + max(0.15, time_budget)

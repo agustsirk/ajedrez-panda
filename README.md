@@ -1,46 +1,35 @@
-# 🐼 Ajedrez Panda — Iker vs Papá (R36 Ultra 720×720)
+# ⚡🐼 Ajedrez de Dioses & Panda — Iker vs Papá (R36 Ultra 720×720)
 
-Juego completo de ajedrez con **tema de Panda y Bosque de Bambú**, diseñado a medida para **1 o 2 consolas R36 Ultra (ArkOS, 720×720, 60 FPS)** conectadas por Wi-Fi LAN, sin archivos externos (todo el arte Panda 2× supersampled y la música de bambú se generan en Pygame CPU).
+Juego completo de ajedrez 100% FIDE para **1 o 2 consolas R36 Ultra (ArkOS, 720×720, 60 FPS)** conectadas por Wi-Fi LAN, con **3 Ejércitos visibles para ambos jugadores** (**Dioses**, **Alienígenas** y **Pandas**) y **Poderes Divinos únicos** para las piezas de los Dioses.
 
-## Características principales
-- **2 Consolas R36 Ultra por Wi-Fi LAN (Iker vs Papá):**
-  - Autodescubrimiento automático por Wi-Fi (`Broadcast + PROBE`, sin escribir IPs) y modo opcional de **IP manual con D-Pad** por si algún router bloquea broadcast.
-  - Cada consola ve automáticamente sus propias piezas abajo.
-  - Sincronización confiable con secuencia + `ACK` + reintento automático (cero jugadas perdidas).
-  - Cursor sutil del rival en vivo, **Emotes Panda** (`Y`: *¡Buena jugada!*, *¡Uy, cuidado!*, *¡Poder Bambú!*, etc.), propuesta de tablas, revancha sincronizada con intercambio de colores y reloj opcional (`Sin reloj`, `10`, `15` o `30 min`).
-- **Dos ejércitos Panda con siluetas clásicas súper claras:**
-  - **Blancas — Pandas Gigantes (Bambú y Jade)**
-  - **Negras — Pandas Sombra (Rubí y Oro)**
-  - Peón Cachorro, Torre Pagoda, Caballo Guerrero, Alfil Monje, Reina Emperatriz y Gran Rey Panda.
-- **Reglas 100% oficiales FIDE:** enroque corto y largo, captura al paso (*en passant*), coronación interactiva de peón, jaque, jaque mate, rey ahogado, tablas por material insuficiente, triple repetición y regla de 50 jugadas.
-- **Pista del Maestro Panda (`X`):** muestra una flecha con la mejor jugada (ideal para que Iker aprenda tácticas; se puede activar o desactivar en la sala Wi-Fi).
-- **1 Jugador vs Panda IA (3 niveles):** *Cachorro (Fácil — ideal para Iker)*, *Maestro Bambú (Medio)* y *Gran Maestro (Difícil)*.
-- **1 Consola — Pasar y Jugar:** Iker vs Papá en la misma R36 Ultra.
-- **3 Temas de tablero en vivo (`L2`):** *Bosque de Bambú*, *Templo de Madera* y *Noche de Faroles*, además de marcador familiar guardado en `save_data.json`.
+## Qué incluye
+- **3 Ejércitos con apariencia única y misma silueta clásica de ajedrez (ambos jugadores ven exactamente las mismas piezas):**
+  - **⚡ DIOSES (Blancas por defecto — Vibra Poderosa Celestial):** Blanco luminoso con aura dorada y energía celeste pulsante: *Dios Chispa (Peón)*, *Titán de la Montaña (Torre)*, *Pegaso Celestial (Caballo)*, *Dios del Sol (Alfil)*, *Diosa de las Estrellas (Reina)* y *Zeus Rey Supremo (Rey)*.
+  - **👽 ALIENÍGENAS:** Invasores cósmicos de plasma neón (*Soldado Alien, Torreta OVNI, Jinete Cósmico, Psíquico, Emperatriz, Supremo Alien*).
+  - **🐼 PANDAS:** Clanes del Bosque de Bambú (*Pandas Gigantes* y *Pandas Sombra*).
+- **Poderes de los Dioses (`R2` en R36 Ultra / `V` o `K` en teclado):**
+  - Todas las piezas se mueven y comen **exactamente igual que en el ajedrez clásico FIDE**.
+  - Por defecto **solo las Blancas (Dioses)** tienen poder divino (`SOLO BLANCAS`), y también puedes elegir `AMBOS EQUIPOS` o `CLÁSICO (SIN PODERES)`.
+  - **Peón (Dios Chispa):** *Escudo de Rayo* — protege a este Peón contra capturas 1 turno.
+  - **Torre (Titán):** *Terremoto Sagrado* — aturde 1 turno al enemigo más cercano en su fila o columna.
+  - **Caballo (Pegaso):** *Torbellino Divino* — escudo en Pegaso + aturde 1 turno a un rival cercano.
+  - **Alfil (Dios del Sol):** *Destello Solar* — revela pista divina y escuda un aliado en diagonal.
+  - **Reina (Diosa Estelar):** *Supernova Divina* — escudo estelar y revive 1 Peón Dios caído.
+  - **Rey (Zeus Supremo):** *Juicio del Trueno* — recarga los poderes de tus Dioses y escuda aliados vecinos.
+- **2 Consolas R36 Ultra por Wi-Fi LAN:** autodescubrimiento automático + IP manual (`Y`), sincronización confiable con `ACK` + reintento de jugadas, ejércitos, poderes, rayos, emotes y revancha.
+- **4 Temas de tablero (`L2`):** *Olimpo Celestial*, *Bosque de Bambú*, *Templo de Madera* y *Galaxia Alien*.
 
-## Cómo instalar en tus 2 R36 Ultra (ArkOS)
+## Cómo instalar o actualizar en tus 2 R36 Ultra por SSH (1 comando)
+En la R36 Ultra blanca (`.41`) y en la segunda consola (`.24` o su IP):
 
-### Opción rápida por SSH (1 comando)
-Conéctate por SSH a cada consola R36 Ultra (ej. la blanca en `.41`, usuario/clave por defecto en ArkOS: `ark` / `ark`) y ejecuta:
+```bash
+ssh ark@192.168.0.41 "curl -sSL https://raw.githubusercontent.com/agustsirk/ajedrez-panda/main/instalar_r36ultra.sh | bash"
+```
 
+*(Si ya estás dentro de la R36 Ultra por SSH, ejecuta solo:)*
 ```bash
 curl -sSL https://raw.githubusercontent.com/agustsirk/ajedrez-panda/main/instalar_r36ultra.sh | bash
 ```
-
-El instalador detecta automáticamente `/roms2/ports` o `/roms/ports`, descarga el juego desde GitHub, copia `Ajedrez_Panda.sh` y asigna permisos de ejecución.
-
-### Opción manual por microSD
-1. Copia la carpeta `ajedrez_panda/` dentro de `/roms/ports/` (o `/roms2/ports/` si usas segunda microSD) en **ambas consolas**.
-2. Copia el archivo `Ajedrez_Panda.sh` junto a la carpeta en `/roms/ports/` y asegúrate de que tenga permiso de ejecución (`chmod +x Ajedrez_Panda.sh`).
-3. En EmulationStation entra a **Ports → Ajedrez Panda**.
-
-## Cómo jugar con 2 R36 Ultra conectadas (Iker y Papá)
-1. Conecta ambas R36 Ultra a la **misma red Wi-Fi** (o al hotspot de un celular).
-2. En la consola de Papá (o Iker) entra a **2 R36 ULTRA WIFI — CREAR SALA**.
-   - Elige quién es Host (`PAPÁ` o `IKER`), quién lleva Blancas, el reloj y si activan las Pistas (`X`).
-3. En la segunda R36 Ultra entra a **2 R36 ULTRA WIFI — UNIRSE A SALA**.
-   - Se conectará sola en 1–2 segundos. *(Si el router bloquea descubrimiento automático, pulsa `Y` y escribe la IP que aparece en la primera consola).*
-4. Cuando aparezca **¡OTRA R36 ULTRA CONECTADA!**, pulsa `A` en **¡INICIAR PARTIDA!** y ¡a jugar!
 
 ## Controles (R36 Ultra / Teclado)
 | Acción | R36 Ultra | Teclado / Mouse |
@@ -48,11 +37,11 @@ El instalador detecta automáticamente `/roms2/ports` o `/roms/ports`, descarga 
 | Mover cursor en tablero / menús | `D-Pad` / `Stick Izq` | `Flechas` / `WASD` |
 | Seleccionar pieza / Mover / Confirmar | `A` | `Enter` / `Espacio` / `Clic Izq` |
 | Deseleccionar / Volver | `B` | `Esc` / `Backspace` / `Clic Der` |
+| **Activar Poder del Dios seleccionado** | **`R2`** | **`V` / `K`** |
 | Saltar a pieza anterior / siguiente | `L1` / `R1` | `Q` / `E` |
-| Pista del Maestro Panda | `X` | `H` |
-| Emotes Panda (Wi-Fi) / Deshacer (Local) | `Y` | `T` / `U` |
+| Pista del Oráculo / Maestro | `X` | `H` |
+| Emotes (Wi-Fi) / Deshacer (Local) | `Y` | `T` / `U` |
 | Cambiar tema del tablero | `L2` | `C` |
-| Mostrar/ocultar letras (`P/T/C/A/D/R`) | `R2` | `L` |
 | Girar tablero (en 1 consola) | `Select` | `F` / `Tab` |
-| Menú de Pausa | `Start` | `P` |
+| Menú de Pausa (letras, sonido, tablas) | `Start` | `P` |
 | Salir limpiamente a ArkOS | `Select + Start` | Cerrar ventana |

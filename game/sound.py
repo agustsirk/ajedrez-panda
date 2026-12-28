@@ -127,6 +127,29 @@ class PandaSound:
                 self._append_sample(buf, s_val)
         return pygame.mixer.Sound(buffer=buf.tobytes())
 
+    def _divine_thunder(self) -> pygame.mixer.Sound:
+        """Acorde celestial brillante + trueno eléctrico para los Poderes de los Dioses."""
+        sr = self.sample_rate
+        dur = 0.42
+        n = max(1, int(sr * dur))
+        buf = array("h")
+        p1 = p2 = p3 = 0.0
+        for i in range(n):
+            t = i / n
+            env = min(1.0, i / max(1, int(sr * 0.015))) * ((1.0 - t) ** 1.35)
+            f1 = 523.25 + 260.0 * t
+            f2 = 659.25 + 320.0 * t
+            f3 = 1046.5 + 420.0 * t
+            p1 += math.tau * f1 / sr
+            p2 += math.tau * f2 / sr
+            p3 += math.tau * f3 / sr
+            chime = (math.sin(p1) * 0.42 + math.sin(p2) * 0.34 + math.sin(p3) * 0.24)
+            thunder = random.uniform(-1.0, 1.0) * (0.45 * ((1.0 - t) ** 2.6))
+            val = (chime * 0.55 + thunder * 0.45) * env * 0.65
+            s_val = int(max(-1.0, min(1.0, val)) * 32767)
+            self._append_sample(buf, s_val)
+        return pygame.mixer.Sound(buffer=buf.tobytes())
+
     def _build(self) -> None:
         self.sounds = {
             "cursor": self._wood_click(0.045, 520.0, 0.20),
@@ -141,6 +164,7 @@ class PandaSound:
             "error": self._pluck(0.11, 210.0, 150.0, 0.32, harmonic=0.4),
             "emote": self._arpeggio([587.33, 783.99], 0.07, 0.36),
             "connect": self._arpeggio([440.0, 554.37, 659.25, 880.0], 0.08, 0.42),
+            "power": self._divine_thunder(),
         }
         self.bgm_sound = self._build_bgm_loop()
         if self.music_on:
