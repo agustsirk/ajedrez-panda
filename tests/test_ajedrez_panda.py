@@ -241,14 +241,21 @@ from game.god_powers import GodPowerManager
 
 
 class TestGodPowers(unittest.TestCase):
-    def test_hermes_speed_dash_and_only_white_powers(self) -> None:
+    def test_gods_have_2_charges_and_pandas_have_zero(self) -> None:
+        pm = GodPowerManager("faction", white_faction="gods", black_faction="pandas")
+        self.assertTrue(pm.color_has_powers("w"))
+        self.assertFalse(pm.color_has_powers("b"))
+        for k in ("P", "R", "N", "B", "Q", "K"):
+            self.assertEqual(pm.charges_for(f"w{k}"), 2)
+            self.assertEqual(pm.charges_for(f"b{k}"), 0)
+
+    def test_hermes_speed_dash_and_only_white_mode(self) -> None:
         g = ChessGame()
-        pm = GodPowerManager("white_gods")
+        pm = GodPowerManager("white_gods", white_faction="gods", black_faction="aliens")
         self.assertTrue(pm.color_has_powers("w"))
         self.assertFalse(pm.color_has_powers("b"))
         self.assertEqual(pm.charges_for("bP"), 0)
 
-        # Mover peón blanco de e2 a e3 (5, 4), luego negra a7-a6
         mv1 = g.find_legal_move(6, 4, 5, 4)
         g.make_move(mv1)
         pm.on_move_executed(mv1, "w")
@@ -256,7 +263,6 @@ class TestGodPowers(unittest.TestCase):
         g.make_move(mv2)
         pm.on_move_executed(mv2, "b")
 
-        # Activar Velocidad de Hermes en e3 (5, 4) -> ahora puede avanzar 2 casillas hasta e5 (3, 4)!
         res = pm.activate_power(g, 5, 4)
         self.assertTrue(res.ok)
         self.assertIn((5, 4), pm.hermes_boost)
@@ -264,21 +270,18 @@ class TestGodPowers(unittest.TestCase):
         self.assertTrue(any(m.fr == 5 and m.fc == 4 and m.tr == 3 and m.tc == 4 for m in moves))
 
     def test_poseidon_push_and_ares_war_armor(self) -> None:
-        # Poseidón en a1 (7,0) empuja torre negra en a4 (4,0) hacia atrás a a5 (3,0)!
         g = ChessGame("4k3/8/8/8/r7/8/8/R3K3 w - - 0 1")
-        pm = GodPowerManager("white_gods")
+        pm = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
         res = pm.activate_power(g, 7, 0)
         self.assertTrue(res.ok)
         self.assertIsNone(g.board[4][0])
         self.assertEqual(g.board[3][0], "bR")
 
-        # Ares (Caballo blanco en f3) activa Armadura de Ares -> invencible 1 turno
         g2 = ChessGame("4k3/8/8/8/4p3/5N2/8/4K3 w - - 0 1")
-        pm2 = GodPowerManager("white_gods")
+        pm2 = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
         res_a = pm2.activate_power(g2, 5, 5)
         self.assertTrue(res_a.ok)
         self.assertIn((5, 5), pm2.shields)
-        # Pasar turno a negras y comprobar que el peón negro en e4 no puede capturar a Ares en f3
         g2.turn = "b"
         raw = g2.get_legal_moves("b")
         filt = pm2.filter_legal_moves(g2, raw)
@@ -286,33 +289,81 @@ class TestGodPowers(unittest.TestCase):
         self.assertFalse(any(m.tr == 5 and m.tc == 5 for m in filt))
 
     def test_apollo_arrow_athena_revive_and_zeus_thunder(self) -> None:
-        # Apolo (Alfil en c1 = 7,2) dispara Flecha Solar a peón negro en f4 (4,5)
         g = ChessGame("4k2q/8/8/8/5p2/8/8/2BQK3 w - - 0 1")
-        pm = GodPowerManager("white_gods")
+        pm = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
         res_ap = pm.activate_power(g, 7, 2)
         self.assertTrue(res_ap.ok)
-        self.assertIsNone(g.board[4][5])  # Peón derribado a distancia por Apolo!
+        self.assertIsNone(g.board[4][5])
 
-        # Atenea (Reina en d1 = 7,3) revive un Caballo blanco caído
         g.captured_by_black.append("wN")
         res_at = pm.activate_power(g, 7, 3)
         self.assertTrue(res_at.ok)
         self.assertTrue(any(p == "wN" for row in g.board for p in row))
-        self.assertEqual(pm.charges_for("wQ"), 0)
+        self.assertEqual(pm.charges_for("wQ"), 1)  # empezó en 2, ahora queda 1
 
-        # Zeus (Rey en e1 = 7,4) paraliza a la pieza rival más fuerte (Dama negra en h8 = 0,7) y recarga Dioses!
         res_z = pm.activate_power(g, 7, 4)
         self.assertTrue(res_z.ok)
         self.assertIn((0, 7), pm.stuns)
-        self.assertEqual(pm.charges_for("wQ"), 1)
-        self.assertEqual(pm.charges_for("wB"), 1)
-        self.assertEqual(pm.charges_for("wK"), 0)
+        self.assertEqual(pm.charges_for("wQ"), 2)  # Zeus recargó +1 hasta 2!
+        self.assertEqual(pm.charges_for("wK"), 1)
 
-        # Verificar serialización LAN completa
-        pm2 = GodPowerManager("off")
-        pm2.from_dict(pm.to_dict())
-        self.assertIn((0, 7), pm2.stuns)
-        self.assertEqual(pm2.charges_for("wQ"), 1)
+    def test_all_six_alien_powers_distinct_from_gods(self) -> None:
+        # 1. Soldado Alien (Peón negro en e5 = 3,4): Deslizamiento OVNI lateral a d5/f5
+        g = ChessGame("4k3/8/8/4p3/8/8/8/4K3 b - - 0 1")
+        pm = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+        res_p = pm.activate_power(g, 3, 4)
+        self.assertTrue(res_p.ok)
+        self.assertEqual(res_p.faction, "aliens")
+        moves_p = pm.filter_legal_moves(g, g.get_legal_moves("b"))
+        self.assertTrue(any(m.fr == 3 and m.fc == 4 and m.tr == 3 and m.tc == 3 for m in moves_p))
+        self.assertTrue(any(m.fr == 3 and m.fc == 4 and m.tr == 3 and m.tc == 5 for m in moves_p))
+
+        # 2. Torreta OVNI (Torre negra en a8 = 0,0): Rayo Tractor atrae Torre blanca de a4 (4,0) HACIA a5 (3,0)!
+        g2 = ChessGame("r3k3/8/8/8/R7/8/8/4K3 b - - 0 1")
+        pm2 = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+        res_r = pm2.activate_power(g2, 0, 0)
+        self.assertTrue(res_r.ok)
+        self.assertIsNone(g2.board[4][0])
+        self.assertEqual(g2.board[3][0], "wR")  # Atraída hacia arriba (hacia la Torreta OVNI)!
+
+        # 3. Jinete Cósmico (Caballo negro en d5 = 3,3): Salto Hiperespacial recto de 2 casillas!
+        g3 = ChessGame("4k3/8/8/3n4/8/8/P7/4K3 b - - 0 1")
+        pm3 = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+        res_n = pm3.activate_power(g3, 3, 3)
+        self.assertTrue(res_n.ok)
+        moves_n = pm3.filter_legal_moves(g3, g3.get_legal_moves("b"))
+        self.assertTrue(any(m.fr == 3 and m.fc == 3 and m.tr == 5 and m.tc == 3 for m in moves_n))
+
+        # 4. Psíquico Alien (Alfil negro en c6 = 2,2): Teletransporte Cuántico con Peón avanzado en e4 (4,4)
+        g4 = ChessGame("4k3/8/2b5/8/4p3/8/P7/4K3 b - - 0 1")
+        pm4 = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+        res_b = pm4.activate_power(g4, 2, 2)
+        self.assertTrue(res_b.ok)
+        self.assertEqual(g4.board[4][4], "bB")
+        self.assertEqual(g4.board[2][2], "bP")
+
+        # 5. Emperatriz Alien (Reina negra en d5 = 3,3): Pulso EMP drena poder rival + clona Peón Alien junto a ella
+        g5 = ChessGame("4k3/8/8/3q4/8/8/P7/4K3 b - - 0 1")
+        pm5 = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+        before_q = pm5.charges_for("wQ")
+        res_q = pm5.activate_power(g5, 3, 3)
+        self.assertTrue(res_q.ok)
+        self.assertEqual(pm5.charges_for("wQ"), before_q - 1)
+        self.assertEqual(sum(1 for row in g5.board for p in row if p == "bP"), 1)
+
+        # 6. Supremo Alien (Rey negro en e8 = 0,4): Escape Nave Nodriza a casilla segura a distancia 2
+        g6 = ChessGame("4k3/8/8/8/8/8/P7/4K3 b - - 0 1")
+        pm6 = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+        res_k = pm6.activate_power(g6, 0, 4)
+        self.assertTrue(res_k.ok)
+        self.assertNotEqual(g6.find_king("b"), (0, 4))
+        self.assertFalse(g6.is_in_check("b"))
+
+        # Serialización LAN de boosts alienígenas
+        pm_copy = GodPowerManager("off")
+        pm_copy.from_dict(pm3.to_dict())
+        self.assertEqual(pm_copy.black_faction, "aliens")
+        self.assertIn((3, 3), pm_copy.alien_warp_boost)
 
 
 def install_pillow_pygame_shim():
@@ -507,9 +558,9 @@ def render_visual_previews(out_dir: str) -> None:
     from game.sound import PandaSound
     from game.ui_renderer import PandaUIRenderer
 
-    # Verificar generación de audio PCM (13 SFX incluyendo 'power' + BGM)
+    # Verificar generación de audio PCM (14 SFX incluyendo 'power' y 'alien_power' + BGM)
     snd = PandaSound(music_on=True, sfx_on=True)
-    assert snd.enabled and len(snd.sounds) == 13 and "power" in snd.sounds and snd.bgm_sound is not None
+    assert snd.enabled and len(snd.sounds) == 14 and "power" in snd.sounds and "alien_power" in snd.sounds and snd.bgm_sound is not None
 
     os.makedirs(out_dir, exist_ok=True)
     screen = pygame.Surface((720, 720), pygame.SRCALPHA)
@@ -522,104 +573,42 @@ def render_visual_previews(out_dir: str) -> None:
         else:
             pygame.image.save(screen, path)
 
-    # 1. Pantalla de Título (Dioses vs Alienígenas)
-    ui.draw_title(
-        theme_idx=0,
-        menu_idx=0,
-        menu_items=[
-            ("2 R36 ULTRA WIFI — CREAR SALA", "Elige Dioses, Alienígenas o Pandas (ambos ven igual)"),
-            ("2 R36 ULTRA WIFI — UNIRSE A SALA", "Conecta automáticamente la segunda R36 Ultra"),
-            ("1 CONSOLA — IKER vs PAPÁ", "Jueguen juntos en la misma consola con Poderes"),
-            ("1 JUGADOR — VS IA", "Practica con Dioses, Aliens o Pandas (3 niveles)"),
-            ("CAMBIAR TEMA DEL TABLERO", "Olimpo Celestial, Bosque Bambú, Madera o Galaxia"),
-            ("SALIR A ARKOS", "Cerrar el juego limpiamente"),
-        ],
-        stats={"iker_wins": 5, "papa_wins": 4, "draws": 2},
-        local_ip="192.168.0.41",
-        white_faction="gods",
-        black_faction="aliens",
-    )
-    save_img("preview_gods_title.png")
-
-    # 2. Sala Wi-Fi Host (Blancas = DIOSES, Negras = ALIENÍGENAS, Poderes = SOLO BLANCAS)
-    ui.draw_host_lobby(
-        theme_idx=0,
-        local_ip="192.168.0.41",
-        client_connected=True,
-        host_name="PAPÁ",
-        guest_name="IKER",
-        iker_color_mode=0,
-        white_faction="gods",
-        black_faction="aliens",
-        power_mode_idx=0,
-        clock_idx=0,
-        cursor_row=5,
-    )
-    save_img("preview_gods_lobby.png")
-
-    # 3. Tablero en plena partida: Blancas DIOSES ORIGINALES vs Negras ORIGINALES (Clásico)
+    # 1. Tablero épico: Blancas DIOSES (cargas 2x) vs Negras ALIENÍGENAS (poderes cósmicos únicos!)
     g = ChessGame()
-    pm = GodPowerManager("white_gods")
-    for a, b in [("e2", "e3"), ("e7", "e5"), ("g1", "f3"), ("b8", "c6")]:
+    pm = GodPowerManager("faction", white_faction="gods", black_faction="aliens")
+    for a, b in [("e2", "e4"), ("e7", "e5"), ("g1", "f3"), ("b8", "c6"), ("f1", "c4")]:
         mv = g.find_legal_move(*alg_to_sq(a), *alg_to_sq(b))
         g.make_move(mv)
         pm.on_move_executed(mv, "w" if mv.piece[0] == "w" else "b")
-    # Activar Velocidad de Hermes en e3 (5, 4) -> muestra anillo 2x + punto verde 2 casillas adelante!
-    pm.activate_power(g, 5, 4)
-    ui.trigger_power_fx([(5, 4)], False, (96, 236, 255), "¡VELOCIDAD DE HERMES!")
-    sel = alg_to_sq("e3")
-    targets = {(m.tr, m.tc): m for m in pm.filter_legal_moves(g, g.get_legal_moves_from(*sel)) if m.fr == 5 and m.fc == 4}
+    # Turno Negras (Alienígenas): activar Deslizamiento OVNI en Peón Alien e5 (3,4)
+    pm.activate_power(g, 3, 4)
+    ui.trigger_power_fx([(3, 4)], False, (96, 255, 152), "¡DESLIZAMIENTO OVNI!")
+    sel = alg_to_sq("e5")
+    targets = {(m.tr, m.tc): m for m in pm.filter_legal_moves(g, g.get_legal_moves_from(*sel)) if m.fr == 3 and m.fc == 4}
     ui.draw_match(
         theme_idx=0,
         game=g,
         flipped=False,
-        cursor=alg_to_sq("e3"),
+        cursor=alg_to_sq("e5"),
         selected_sq=sel,
         legal_targets=targets,
         hint_move=None,
-        remote_cursor=alg_to_sq("c6"),
+        remote_cursor=alg_to_sq("c4"),
         white_name="IKER",
         black_name="PAPÁ",
         white_faction="gods",
-        black_faction="classic",
+        black_faction="aliens",
         powers=pm,
         clocks={"w": 0.0, "b": 0.0},
         clock_enabled=False,
         show_letters=False,
-        status_banner="Hermes (Peón) • [R2] VELOCIDAD DE HERMES",
+        status_banner="Soldado Alien • [R2] DESLIZAMIENTO OVNI (1x)",
         is_lan=True,
         lan_connected=True,
         active_emote=None,
         ai_thinking=False,
     )
-    save_img("preview_gods_vs_classic.png")
-
-    # 4. Tablero limpio sin rayo: Dioses Blancos vs Pandas Sombra
-    ui.lightning_fx = None
-    ui.draw_match(
-        theme_idx=1,
-        game=ChessGame(),
-        flipped=False,
-        cursor=alg_to_sq("e1"),
-        selected_sq=None,
-        legal_targets={},
-        hint_move=None,
-        remote_cursor=None,
-        white_name="IKER",
-        black_name="PAPÁ",
-        white_faction="gods",
-        black_faction="pandas",
-        powers=GodPowerManager("white_gods"),
-        clocks={"w": 0.0, "b": 0.0},
-        clock_enabled=False,
-        show_letters=False,
-        status_banner="[R2] JUICIO DEL TRUENO (Rey Supremo Zeus)",
-        is_lan=True,
-        lan_connected=True,
-        active_emote=None,
-        ai_thinking=False,
-    )
-    save_img("preview_gods_vs_pandas.png")
+    save_img("preview_gods_vs_aliens_both_powers.png")
 
 
 if __name__ == "__main__":

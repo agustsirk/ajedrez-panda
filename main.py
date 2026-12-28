@@ -40,6 +40,7 @@ from config import (
     POWER_MODES,
     SCREEN_H,
     SCREEN_W,
+    get_power_info,
 )
 from game.chess_ai import PandaAI, get_hint_move
 from game.chess_engine import ChessGame, Move, opp_color
@@ -101,11 +102,15 @@ class AjedrezPandaApp:
         self.state = self.STATE_TITLE
         self.local_ip = get_local_ip()
 
-        # Ejércitos y Poderes por defecto (Blancas = DIOSES originales; Negras = ORIGINALES, cambiable a Aliens/Pandas/Dioses)
+        # Ejércitos exclusivos por defecto: Blancas = DIOSES (2 cargas) vs Negras = ALIENÍGENAS (poderes alien)
         self.white_faction: str = "gods"
-        self.black_faction: str = "classic"
-        self.power_mode_idx: int = 0  # 0='white_gods' (solo Blancas), 1='both', 2='off'
-        self.powers = GodPowerManager(POWER_MODES[self.power_mode_idx]["id"])
+        self.black_faction: str = "aliens"
+        self.power_mode_idx: int = 0  # 0='faction' (Dioses 2x + Alienígenas; Pandas/Originales sin poderes)
+        self.powers = GodPowerManager(
+            POWER_MODES[self.power_mode_idx]["id"],
+            self.white_faction,
+            self.black_faction,
+        )
 
         # Menú principal
         self.title_idx = 0
@@ -229,9 +234,16 @@ class AjedrezPandaApp:
         self.sound.play("cursor")
         self._set_status("Letras de piezas: SÍ" if self.show_letters else "Letras de piezas: NO", 2.0)
 
-    def _cycle_faction(self, current: str, delta: int) -> str:
+    def _cycle_faction(self, current: str, delta: int, forbidden: Optional[str] = None) -> str:
+        """Avanza al siguiente ejército saltando automáticamente el que ya eligió el otro jugador."""
         idx = FACTION_IDS.index(current) if current in FACTION_IDS else 0
-        return FACTION_IDS[(idx + delta) % len(FACTION_IDS)]
+        step = 1 if delta >= 0 else -1
+        for _ in range(len(FACTION_IDS)):
+            idx = (idx + step) % len(FACTION_IDS)
+            cand = FACTION_IDS[idx]
+            if cand != forbidden:
+                return cand
+        return current
 
     def _faction_for(self, color: str) -> str:
         return self.white_faction if color == "w" else self.black_faction
@@ -264,9 +276,16 @@ class AjedrezPandaApp:
         local_color: Optional[str],
         clock_secs: int,
     ) -> None:
+        # Garantía de ejércitos distintos entre Blancas y Negras
+        if self.white_faction == self.black_faction:
+            self.black_faction = self._cycle_faction(self.black_faction, 1, forbidden=self.white_faction)
         self.mode = mode
         self.game = ChessGame()
-        self.powers.reset(POWER_MODES[self.power_mode_idx]["id"])
+        self.powers.reset(
+            POWER_MODES[self.power_mode_idx]["id"],
+            self.white_faction,
+            self.black_faction,
+        )
         self.white_name = white_name
         self.black_name = black_name
         self.local_color = local_color
@@ -405,7 +424,7 @@ class AjedrezPandaApp:
         if isinstance(st.get("pw"), dict):
             self.powers.from_dict(st["pw"])
 
-        # Efecto visual y sonoro de Poder Divino en ambas consolas
+        # Efecto visual y sonoro de Poder (Dios o Alienígena) en ambas consolas
         pfx = st.get("pfx")
         if isinstance(pfx, dict):
             pseq = int(pfx.get("seq", 0))
@@ -413,10 +432,11 @@ class AjedrezPandaApp:
                 self._last_applied_lan_pfx_seq = pseq
                 sqs = [(int(a[0]), int(a[1])) for a in pfx.get("sq", []) if len(a) == 2]
                 kind = str(pfx.get("k", "P"))
-                pcol = GOD_POWERS.get(kind, GOD_POWERS["P"])["color"]
-                lbl = str(pfx.get("lbl", "¡PODER DIVINO!"))
+                fac_fx = str(pfx.get("fac", "gods"))
+                pcol = get_power_info(fac_fx, kind)["color"]
+                lbl = str(pfx.get("lbl", "¡PODER!"))
                 self.ui.trigger_power_fx(sqs, self.flipped, pcol, lbl)
-                self.sound.play("power")
+                self.sound.play("alien_power" if fac_fx == "aliens" else "power")
                 self._set_status(str(pfx.get("msg", lbl)), 3.2)
 
         # Emote remoto
@@ -516,10 +536,10 @@ class AjedrezPandaApp:
             self._set_status(res.message, 2.2)
             return False
 
-        pcol = GOD_POWERS.get(res.kind, GOD_POWERS["P"])["color"]
+        pcol = get_power_info(res.faction, res.kind)["color"]
         lbl = f"¡{res.power_name}!"
         self.ui.trigger_power_fx(res.affected, self.flipped, pcol, lbl)
-        self.sound.play("power")
+        self.sound.play("alien_power" if res.faction == "aliens" else "power")
         self._set_status(res.message, 3.6)
         if res.hint_move is not None:
             self.hint_move = res.hint_move
@@ -537,6 +557,7 @@ class AjedrezPandaApp:
             self.power_fx_seq += 1
             self.last_power_fx_payload = {
                 "seq": self.power_fx_seq,
+                "fac": res.faction,
                 "k": res.kind,
                 "lbl": lbl,
                 "msg": res.message,
@@ -555,11 +576,12 @@ class AjedrezPandaApp:
             self.sound.play("error")
             p = self.game.board[sq[0]][sq[1]]
             if p is None or p[0] != self.game.turn:
-                self._set_status("Apunta a un Dios tuyo y pulsa [R2]", 2.4)
+                self._set_status("Apunta a una pieza tuya y pulsa [R2]", 2.4)
             elif not self.powers.color_has_powers(self.game.turn):
-                self._set_status("Solo los Dioses Blancos tienen poder aquí", 2.4)
+                fac_name = FACTION_BY_ID.get(self._faction_for(self.game.turn), {}).get("name", "Este ejército")
+                self._set_status(f"{fac_name} juega sin poderes (solo Dioses y Aliens)", 2.6)
             else:
-                self._set_status("Poder ya usado (Zeus Rey lo recarga)", 2.4)
+                self._set_status("Ya usaste todas las cargas de esta pieza", 2.4)
             return
 
         if self.mode == self.MODE_LAN_CLIENT:
@@ -728,10 +750,10 @@ class AjedrezPandaApp:
         changed = False
         if inp.dx != 0:
             if self.lobby_row == 0:
-                self.white_faction = self._cycle_faction(self.white_faction, inp.dx)
+                self.white_faction = self._cycle_faction(self.white_faction, inp.dx, forbidden=self.black_faction)
                 changed = True
             elif self.lobby_row == 1:
-                self.black_faction = self._cycle_faction(self.black_faction, inp.dx)
+                self.black_faction = self._cycle_faction(self.black_faction, inp.dx, forbidden=self.white_faction)
                 changed = True
             elif self.lobby_row == 2:
                 self.power_mode_idx = (self.power_mode_idx + inp.dx) % len(POWER_MODES)
@@ -758,9 +780,9 @@ class AjedrezPandaApp:
                     self.sound.play("error")
             else:
                 if self.lobby_row == 0:
-                    self.white_faction = self._cycle_faction(self.white_faction, 1)
+                    self.white_faction = self._cycle_faction(self.white_faction, 1, forbidden=self.black_faction)
                 elif self.lobby_row == 1:
-                    self.black_faction = self._cycle_faction(self.black_faction, 1)
+                    self.black_faction = self._cycle_faction(self.black_faction, 1, forbidden=self.white_faction)
                 elif self.lobby_row == 2:
                     self.power_mode_idx = (self.power_mode_idx + 1) % len(POWER_MODES)
                 elif self.lobby_row == 3:
@@ -852,9 +874,9 @@ class AjedrezPandaApp:
             self.sound.play("cursor")
         if inp.dx != 0:
             if self.setup_row == 0:
-                self.white_faction = self._cycle_faction(self.white_faction, inp.dx)
+                self.white_faction = self._cycle_faction(self.white_faction, inp.dx, forbidden=self.black_faction)
             elif self.setup_row == 1:
-                self.black_faction = self._cycle_faction(self.black_faction, inp.dx)
+                self.black_faction = self._cycle_faction(self.black_faction, inp.dx, forbidden=self.white_faction)
             elif self.setup_row == 2:
                 self.power_mode_idx = (self.power_mode_idx + inp.dx) % len(POWER_MODES)
             elif self.setup_row == 3:
@@ -888,9 +910,9 @@ class AjedrezPandaApp:
                     self._start_match(self.MODE_LOCAL_2P, wname, bname, None, csecs)
             else:
                 if self.setup_row == 0:
-                    self.white_faction = self._cycle_faction(self.white_faction, 1)
+                    self.white_faction = self._cycle_faction(self.white_faction, 1, forbidden=self.black_faction)
                 elif self.setup_row == 1:
-                    self.black_faction = self._cycle_faction(self.black_faction, 1)
+                    self.black_faction = self._cycle_faction(self.black_faction, 1, forbidden=self.white_faction)
                 elif self.setup_row == 2:
                     self.power_mode_idx = (self.power_mode_idx + 1) % len(POWER_MODES)
                 elif self.setup_row == 3:
@@ -1042,9 +1064,10 @@ class AjedrezPandaApp:
                     if key not in self.legal_targets or m.promotion == "Q":
                         self.legal_targets[key] = m
                 self.sound.play("select")
-                if self.powers.charges_for(p) > 0:
-                    pname = GOD_POWERS[p[1]]["power_name"]
-                    self._set_status(f"{self._piece_label(p)} • [R2] {pname}", 3.0)
+                ch = self.powers.charges_for(p)
+                if ch > 0:
+                    pname = get_power_info(self._faction_for(p[0]), p[1])["power_name"]
+                    self._set_status(f"{self._piece_label(p)} • [R2] {pname} ({ch}x)", 3.0)
                 else:
                     self._set_status(f"{self._piece_label(p)} — {len(self.legal_targets)} jugadas", 2.0)
             else:
@@ -1435,7 +1458,9 @@ class AjedrezPandaApp:
                 if self.game.is_in_check(self.game.turn):
                     banner = f"¡JAQUE a {self._active_turn_name()}!"
                 elif self._can_local_play_now() and fp is not None and fp[0] == self.game.turn and self.powers.charges_for(fp) > 0:
-                    banner = f"[R2] {GOD_POWERS[fp[1]]['power_name']} ({self._piece_label(fp)})"
+                    pinfo = get_power_info(self._faction_for(fp[0]), fp[1])
+                    ch = self.powers.charges_for(fp)
+                    banner = f"[R2] {pinfo['power_name']} ({ch}x)"
                 elif self._can_local_play_now():
                     banner = f"¡Tu turno, {self._active_turn_name()}!"
                 else:

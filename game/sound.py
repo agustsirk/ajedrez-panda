@@ -150,6 +150,24 @@ class PandaSound:
             self._append_sample(buf, s_val)
         return pygame.mixer.Sound(buffer=buf.tobytes())
 
+    def _alien_plasma(self) -> pygame.mixer.Sound:
+        """Rayo láser / nave OVNI vibrante para los Poderes Alienígenas."""
+        sr = self.sample_rate
+        dur = 0.38
+        n = max(1, int(sr * dur))
+        buf = array("h")
+        phase = 0.0
+        for i in range(n):
+            t = i / n
+            wobble = math.sin(t * math.tau * 9.0) * 140.0
+            freq = 860.0 - 440.0 * t + wobble
+            env = min(1.0, i / max(1, int(sr * 0.015))) * ((1.0 - t) ** 1.15)
+            phase += math.tau * max(80.0, freq) / sr
+            val = (math.sin(phase) * 0.65 + (1.0 if math.sin(phase * 1.5) >= 0 else -1.0) * 0.18) * env * 0.55
+            s_val = int(max(-1.0, min(1.0, val)) * 32767)
+            self._append_sample(buf, s_val)
+        return pygame.mixer.Sound(buffer=buf.tobytes())
+
     def _build(self) -> None:
         self.sounds = {
             "cursor": self._wood_click(0.045, 520.0, 0.20),
@@ -165,6 +183,7 @@ class PandaSound:
             "emote": self._arpeggio([587.33, 783.99], 0.07, 0.36),
             "connect": self._arpeggio([440.0, 554.37, 659.25, 880.0], 0.08, 0.42),
             "power": self._divine_thunder(),
+            "alien_power": self._alien_plasma(),
         }
         self.bgm_sound = self._build_bgm_loop()
         if self.music_on:

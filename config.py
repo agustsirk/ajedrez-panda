@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-Configuración general de Ajedrez de Dioses & Panda para R36 Ultra (720x720, 60 FPS).
-- 4 Ejércitos visibles para ambos jugadores:
-    * DIOSES (Zeus, Atenea, Poseidón, Apolo, Ares, Hermes — aura poderosa)
-    * ORIGINALES (Piezas clásicas originales de ajedrez)
-    * ALIENÍGENAS (Invasores cósmicos)
-    * PANDAS (Clanes del Bosque de Bambú)
-- 6 Poderes de Dioses originales, cada uno completamente distinto al otro.
+Configuración general de Ajedrez de Dioses, Alienígenas y Pandas (R36 Ultra 720x720).
+- 4 Ejércitos exclusivos (no se pueden repetir entre Blancas y Negras):
+    * DIOSES      -> 6 Poderes del Olimpo (2 cargas por tipo de pieza)
+    * ALIENÍGENAS -> 6 Poderes Cósmicos totalmente distintos (1 carga, Peón 2)
+    * PANDAS      -> Ajedrez puro sin poderes
+    * ORIGINALES  -> Piezas clásicas sin poderes
 """
 
 from __future__ import annotations
@@ -15,53 +14,52 @@ SCREEN_W = 720
 SCREEN_H = 720
 FPS = 60
 
-# Geometría exacta del tablero en 720x720:
-# 8 casillas * 72 px = 576 px exactos -> centrado horizontalmente con marcos de 72 px.
+# Geometría exacta del tablero en 720x720 (8 * 72 = 576 px)
 SQ_SIZE = 72
-BOARD_PX = SQ_SIZE * 8  # 576
-BOARD_X = (SCREEN_W - BOARD_PX) // 2  # 72
+BOARD_PX = SQ_SIZE * 8
+BOARD_X = (SCREEN_W - BOARD_PX) // 2
 BOARD_Y = 72
 
-# Red Wi-Fi LAN (puertos dedicados)
+# Red Wi-Fi LAN
 DISCOVERY_PORT = 54421
 GAME_PORT = 54422
 PROTO_MAGIC = "PANDA_CHESS_V1"
 
-# Ejércitos visuales (ambos jugadores ven exactamente las mismas piezas)
+# Ejércitos visuales (exclusivos: si un jugador elige uno, el otro debe elegir otro distinto)
 FACTIONS = [
-    {"id": "gods", "name": "DIOSES", "subtitle": "Zeus, Atenea, Poseidón, Apolo, Ares y Hermes"},
-    {"id": "classic", "name": "ORIGINALES", "subtitle": "Piezas clásicas originales de ajedrez"},
-    {"id": "aliens", "name": "ALIENÍGENAS", "subtitle": "Invasores Cósmicos de Plasma"},
-    {"id": "pandas", "name": "PANDAS", "subtitle": "Clanes del Bosque de Bambú"},
+    {"id": "gods", "name": "DIOSES", "subtitle": "Olimpo con 2 cargas de poder"},
+    {"id": "aliens", "name": "ALIENÍGENAS", "subtitle": "Invasores con poderes cósmicos"},
+    {"id": "pandas", "name": "PANDAS", "subtitle": "Clanes del Bambú (sin poderes)"},
+    {"id": "classic", "name": "ORIGINALES", "subtitle": "Ajedrez clásico (sin poderes)"},
 ]
 FACTION_IDS = [f["id"] for f in FACTIONS]
 FACTION_BY_ID = {f["id"]: f for f in FACTIONS}
 
-# Modos de Poderes Divinos
+# Modos de Poderes
 POWER_MODES = [
-    {"id": "white_gods", "name": "SOLO BLANCAS (DIOSES)"},
-    {"id": "both", "name": "AMBOS EQUIPOS"},
+    {"id": "faction", "name": "DIOSES (2x) Y ALIENÍGENAS"},
+    {"id": "white_gods", "name": "SOLO BLANCAS"},
     {"id": "off", "name": "CLÁSICO (SIN PODERES)"},
 ]
 
-# 6 Dioses Griegos Originales — CADA UNO con un poder completamente diferente
+# 6 Poderes de DIOSES ORIGINALES (2 cargas cada tipo)
 GOD_POWERS = {
     "P": {
         "god_name": "Hermes (Velocidad)",
         "power_name": "VELOCIDAD DE HERMES",
-        "desc": "Impulso divino: este Peón puede avanzar 2 casillas este turno",
+        "desc": "Este Peón puede avanzar 2 casillas adelante este turno",
         "color": (96, 236, 255),
     },
     "R": {
         "god_name": "Poseidón (Mares)",
         "power_name": "MAREMOTO DE POSEIDÓN",
-        "desc": "Ola marina que empuja 1 casilla atrás a un enemigo en línea",
+        "desc": "Empuja 1 casilla atrás al enemigo más cercano en fila/columna",
         "color": (72, 186, 255),
     },
     "N": {
         "god_name": "Ares (Guerra)",
         "power_name": "ARMADURA DE ARES",
-        "desc": "Fuego de guerra: Ares es invencible contra capturas 1 turno",
+        "desc": "Escudo de fuego invencible contra capturas durante 1 turno",
         "color": (255, 118, 72),
     },
     "B": {
@@ -73,7 +71,7 @@ GOD_POWERS = {
     "Q": {
         "god_name": "Atenea (Sabiduría)",
         "power_name": "SABIDURÍA DE ATENEA",
-        "desc": "Revive 1 aliado caído (o intercambia lugar táctico con aliado)",
+        "desc": "Revive 1 aliado caído en tu base (o intercambio táctico)",
         "color": (196, 152, 255),
     },
     "K": {
@@ -84,7 +82,53 @@ GOD_POWERS = {
     },
 }
 
-# Nombres por facción y tipo de pieza
+# 6 Poderes de ALIENÍGENAS (100% diferentes a los de los Dioses!)
+ALIEN_POWERS = {
+    "P": {
+        "god_name": "Soldado Alien",
+        "power_name": "DESLIZAMIENTO OVNI",
+        "desc": "Este Peón Alien puede moverse 1 casilla de costado este turno",
+        "color": (96, 255, 152),
+    },
+    "R": {
+        "god_name": "Torreta OVNI",
+        "power_name": "RAYO TRACTOR OVNI",
+        "desc": "Atrae 1 casilla hacia el OVNI al enemigo más cercano en línea",
+        "color": (224, 92, 255),
+    },
+    "N": {
+        "god_name": "Jinete Cósmico",
+        "power_name": "SALTO HIPERESPACIAL",
+        "desc": "Habilita un salto espacial recto de 2 casillas este turno",
+        "color": (78, 255, 214),
+    },
+    "B": {
+        "god_name": "Psíquico Alien",
+        "power_name": "TELETRANSPORTE CUÁNTICO",
+        "desc": "Intercambia lugar al instante con tu Peón más avanzado",
+        "color": (182, 118, 255),
+    },
+    "Q": {
+        "god_name": "Emperatriz Alien",
+        "power_name": "PULSO EMP Y CLON",
+        "desc": "Drena 1 poder al rival y clona un Peón Alien junto a ella",
+        "color": (255, 86, 206),
+    },
+    "K": {
+        "god_name": "Supremo Alien",
+        "power_name": "ESCAPE NAVE NODRIZA",
+        "desc": "Teletransporta al Supremo Alien a una casilla segura a distancia 2",
+        "color": (124, 255, 112),
+    },
+}
+
+
+def get_power_info(faction: str, kind: str) -> dict:
+    if faction == "aliens":
+        return ALIEN_POWERS.get(kind, ALIEN_POWERS["P"])
+    return GOD_POWERS.get(kind, GOD_POWERS["P"])
+
+
 PIECE_NAMES_BY_FACTION = {
     "gods": {
         "P": "Hermes (Peón)",
@@ -93,14 +137,6 @@ PIECE_NAMES_BY_FACTION = {
         "B": "Apolo (Alfil)",
         "Q": "Atenea (Reina)",
         "K": "Zeus (Rey)",
-    },
-    "classic": {
-        "P": "Peón",
-        "R": "Torre",
-        "N": "Caballo",
-        "B": "Alfil",
-        "Q": "Reina",
-        "K": "Rey",
     },
     "aliens": {
         "P": "Soldado Alien",
@@ -117,6 +153,14 @@ PIECE_NAMES_BY_FACTION = {
         "B": "Alfil Monje",
         "Q": "Reina Emperatriz",
         "K": "Gran Rey Panda",
+    },
+    "classic": {
+        "P": "Peón",
+        "R": "Torre",
+        "N": "Caballo",
+        "B": "Alfil",
+        "Q": "Reina",
+        "K": "Rey",
     },
 }
 
@@ -152,6 +196,21 @@ BOARD_THEMES = [
         "leaf_color": (122, 224, 255),
     },
     {
+        "id": "cosmos",
+        "name": "GALAXIA ALIEN",
+        "bg_top": (20, 14, 44),
+        "bg_bot": (8, 8, 22),
+        "frame_outer": (56, 36, 92),
+        "frame_inner": (118, 74, 188),
+        "frame_dark": (26, 16, 48),
+        "light_sq": (212, 226, 236),
+        "dark_sq": (68, 76, 116),
+        "accent": (96, 255, 164),
+        "panel_bg": (22, 16, 46),
+        "panel_border": (116, 232, 168),
+        "leaf_color": (112, 255, 166),
+    },
+    {
         "id": "bamboo",
         "name": "BOSQUE DE BAMBÚ",
         "bg_top": (18, 42, 28),
@@ -181,51 +240,19 @@ BOARD_THEMES = [
         "panel_border": (190, 134, 78),
         "leaf_color": (232, 146, 96),
     },
-    {
-        "id": "cosmos",
-        "name": "GALAXIA ALIEN",
-        "bg_top": (20, 14, 44),
-        "bg_bot": (8, 8, 22),
-        "frame_outer": (56, 36, 92),
-        "frame_inner": (118, 74, 188),
-        "frame_dark": (26, 16, 48),
-        "light_sq": (212, 226, 236),
-        "dark_sq": (68, 76, 116),
-        "accent": (96, 255, 164),
-        "panel_bg": (22, 16, 46),
-        "panel_border": (116, 232, 168),
-        "leaf_color": (112, 255, 166),
-    },
 ]
 
 PANDA_EMOTES = [
     {"id": "power", "text": "¡Poder del Olimpo!", "mood": "cool"},
+    {"id": "alien", "text": "¡Poder Alienígena!", "mood": "shock"},
     {"id": "clap", "text": "¡Buena jugada!", "mood": "happy"},
-    {"id": "wow", "text": "¡Uy, cuidado!", "mood": "shock"},
     {"id": "think", "text": "Mmm... pensando", "mood": "think"},
     {"id": "haha", "text": "¡Jajaja!", "mood": "laugh"},
     {"id": "gg", "text": "¡Gran partida!", "mood": "love"},
 ]
 
 PIECE_NAMES_ES = PIECE_NAMES_BY_FACTION["classic"]
-
-PIECE_LETTER_ES = {
-    "P": "P",
-    "R": "T",
-    "N": "C",
-    "B": "A",
-    "Q": "D",
-    "K": "R",
-}
-
-PIECE_VALUES = {
-    "P": 1,
-    "N": 3,
-    "B": 3,
-    "R": 5,
-    "Q": 9,
-    "K": 0,
-}
-
+PIECE_LETTER_ES = {"P": "P", "R": "T", "N": "C", "B": "A", "Q": "D", "K": "R"}
+PIECE_VALUES = {"P": 1, "N": 3, "B": 3, "R": 5, "Q": 9, "K": 0}
 FILES = "abcdefgh"
 RANKS = "87654321"

@@ -34,6 +34,7 @@ from config import (
     SCREEN_H,
     SCREEN_W,
     SQ_SIZE,
+    get_power_info,
 )
 from game.chess_engine import ChessGame, Move
 from game.god_powers import GodPowerManager
@@ -444,9 +445,9 @@ class PandaUIRenderer:
         bf_name = FACTION_BY_ID[black_faction]["name"]
         pm_name = POWER_MODES[power_mode_idx]["name"]
         rows = [
-            ("EJÉRCITO BLANCAS (Visible ambos)", f"<  {wf_name}  >"),
-            ("EJÉRCITO NEGRAS (Visible ambos)", f"<  {bf_name}  >"),
-            ("PODERES DE LOS DIOSES (Botón R2)", f"<  {pm_name}  >"),
+            ("EJÉRCITO BLANCAS (Exclusivo — no se repite)", f"<  {wf_name}  >"),
+            ("EJÉRCITO NEGRAS (Exclusivo — no se repite)", f"<  {bf_name}  >"),
+            ("PODERES DE EJÉRCITO (Botón R2)", f"<  {pm_name}  >"),
             ("HOST Y COLORES", f"<  Host: {host_name}  •  {color_labels[iker_color_mode]}  >"),
             ("RELOJ DE PARTIDA", f"<  {CLOCK_OPTIONS[clock_idx][1]}  >"),
             (
@@ -793,15 +794,17 @@ class PandaUIRenderer:
                     pygame.draw.circle(sh_ov, (255, 96, 56, 210), (SQ_SIZE // 2, SQ_SIZE // 2), pr - 4, 2)
                     self.screen.blit(sh_ov, (sx, sy))
 
-                # Impulso de Velocidad de Hermes activo (anillo celeste eléctrico + flechas)
-                if (r, c) in powers.hermes_boost:
+                # Impulso activo de movimiento (Hermes 2x / Alien OVNI <> / Alien Warp)
+                boost_tag = powers.has_active_boost(r, c)
+                if boost_tag is not None:
                     hb_ov = pygame.Surface((SQ_SIZE, SQ_SIZE), pygame.SRCALPHA)
-                    pygame.draw.circle(hb_ov, (92, 238, 255, 65), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 3)
-                    pygame.draw.circle(hb_ov, (92, 238, 255, 240), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 3, 3)
+                    bcol = (92, 238, 255) if boost_tag == "2x" else (96, 255, 168)
+                    pygame.draw.circle(hb_ov, (*bcol, 65), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 3)
+                    pygame.draw.circle(hb_ov, (*bcol, 240), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 3, 3)
                     self.screen.blit(hb_ov, (sx, sy))
-                    self._draw_text("2x", self.f_xs, (112, 248, 255), (sx + 13, sy + 11), align="center")
+                    self._draw_text(boost_tag, self.f_xs, (255, 255, 255), (sx + 18, sy + 11), align="center")
 
-                # Pieza rival paralizada 1 turno (Rayo de Zeus / Maremoto)
+                # Pieza rival paralizada 1 turno (Rayo de Zeus / Maremoto / Rayo Tractor)
                 if (r, c) in powers.stuns:
                     st_ov = pygame.Surface((SQ_SIZE, SQ_SIZE), pygame.SRCALPHA)
                     pygame.draw.circle(st_ov, (255, 140, 32, 75), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 4)
@@ -809,13 +812,14 @@ class PandaUIRenderer:
                     self.screen.blit(st_ov, (sx, sy))
                     self._draw_text("ZZZ", self.f_xs, (255, 232, 112), (sx + SQ_SIZE // 2, sy + 8), align="center")
 
-                # Indicador brillante de Poder Divino listo en esquina superior derecha
-                if powers.charges_for(p) > 0:
-                    pcol = GOD_POWERS[p[1]]["color"]
-                    bx, by = sx + SQ_SIZE - 12, sy + 11
-                    pygame.draw.circle(self.screen, (18, 24, 42), (bx, by), 8)
-                    pygame.draw.circle(self.screen, pcol, (bx, by), 6)
-                    pygame.draw.circle(self.screen, (255, 255, 255), (bx - 1, by - 1), 2)
+                # Indicador brillante de Poder listo con número de cargas (Dioses=2, Alienígenas=1..2)
+                ch_left = powers.charges_for(p)
+                if ch_left > 0:
+                    pcol = get_power_info(fac, p[1])["color"]
+                    bx, by = sx + SQ_SIZE - 13, sy + 12
+                    pygame.draw.circle(self.screen, (14, 18, 32), (bx, by), 9)
+                    pygame.draw.circle(self.screen, pcol, (bx, by), 7)
+                    self._draw_text(str(ch_left), self.f_xs, (14, 18, 28), (bx, by), align="center", shadow=False)
 
                 if show_letters:
                     badge = PIECE_LETTER_ES[p[1]]
