@@ -101,9 +101,9 @@ class AjedrezPandaApp:
         self.state = self.STATE_TITLE
         self.local_ip = get_local_ip()
 
-        # Ejércitos y Poderes por defecto (Blancas = DIOSES con poderes; Negras = ALIENÍGENAS o PANDAS)
+        # Ejércitos y Poderes por defecto (Blancas = DIOSES originales; Negras = ORIGINALES, cambiable a Aliens/Pandas/Dioses)
         self.white_faction: str = "gods"
-        self.black_faction: str = "aliens"
+        self.black_faction: str = "classic"
         self.power_mode_idx: int = 0  # 0='white_gods' (solo Blancas), 1='both', 2='off'
         self.powers = GodPowerManager(POWER_MODES[self.power_mode_idx]["id"])
 
@@ -111,10 +111,10 @@ class AjedrezPandaApp:
         self.title_idx = 0
         self.title_rects: List[pygame.Rect] = []
         self.title_items = [
-            ("2 R36 ULTRA WIFI — CREAR SALA", "Elige Dioses, Alienígenas o Pandas (ambos ven igual)"),
+            ("2 R36 ULTRA WIFI — CREAR SALA", "Elige Dioses, Originales, Aliens o Pandas (ambos ven igual)"),
             ("2 R36 ULTRA WIFI — UNIRSE A SALA", "Conecta automáticamente la segunda R36 Ultra"),
             ("1 CONSOLA — IKER vs PAPÁ", "Jueguen juntos en la misma consola con Poderes"),
-            ("1 JUGADOR — VS IA", "Practica con Dioses, Aliens o Pandas (3 niveles)"),
+            ("1 JUGADOR — VS IA", "Practica con Dioses, Originales, Aliens o Pandas"),
             ("CAMBIAR TEMA DEL TABLERO", "Olimpo Celestial, Bosque Bambú, Madera o Galaxia"),
             ("SALIR A ARKOS", "Cerrar el juego limpiamente"),
         ]
@@ -925,14 +925,10 @@ class AjedrezPandaApp:
                 elif t == "ACTION":
                     k = ev.get("k")
                     if k == "MOVE" and self.game.result is None and self.game.turn == client_color:
-                        mv = self.game.find_legal_move(
+                        mv = self._find_allowed_move(
                             int(ev["fr"]), int(ev["fc"]), int(ev["tr"]), int(ev["tc"]), ev.get("promo")
                         )
-                        allowed = self._filtered_legal_moves(client_color)
-                        if mv is not None and any(
-                            m.fr == mv.fr and m.fc == mv.fc and m.tr == mv.tr and m.tc == mv.tc and m.promotion == mv.promotion
-                            for m in allowed
-                        ):
+                        if mv is not None:
                             self._execute_move_locally(mv)
                         else:
                             self._host_broadcast_state(phase="PLAYING")
@@ -972,6 +968,18 @@ class AjedrezPandaApp:
             if new_st is not None:
                 self._apply_lan_state_on_client(new_st)
 
+    def _find_allowed_move(
+        self, fr: int, fc: int, tr: int, tc: int, promo: Optional[str] = None
+    ) -> Optional[Move]:
+        for m in self._filtered_legal_moves(self.game.turn):
+            if m.fr == fr and m.fc == fc and m.tr == tr and m.tc == tc:
+                if m.promotion is None and promo is None:
+                    return m
+                if m.promotion is not None and (promo is None or m.promotion == promo.upper()):
+                    if promo is not None or m.promotion == "Q":
+                        return m
+        return None
+
     def _send_cursor_if_changed(self) -> None:
         if self.mode not in (self.MODE_LAN_HOST, self.MODE_LAN_CLIENT):
             return
@@ -993,7 +1001,7 @@ class AjedrezPandaApp:
                 self.hint_move = None
                 self.sound.play("select")
         else:
-            mv = self.game.find_legal_move(fr, fc, tr, tc, promo)
+            mv = self._find_allowed_move(fr, fc, tr, tc, promo)
             if mv is not None:
                 self._execute_move_locally(mv)
 
@@ -1005,7 +1013,11 @@ class AjedrezPandaApp:
 
         if self.selected_sq is not None and (r, c) in self.legal_targets:
             fr, fc = self.selected_sq
-            if self.game.is_promotion_move(fr, fc, r, c):
+            is_promo = any(
+                m.fr == fr and m.fc == fc and m.tr == r and m.tc == c and m.promotion is not None
+                for m in self._filtered_legal_moves(self.game.turn)
+            )
+            if is_promo:
                 self.promo_pending = (fr, fc, r, c)
                 self.promo_idx = 0
                 self.sound.play("select")

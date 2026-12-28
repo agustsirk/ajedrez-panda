@@ -315,7 +315,7 @@ class PandaUIRenderer:
 
         self._draw_text("AJEDREZ DE DIOSES", self.f_title, theme["accent"], (SCREEN_W // 2, 58), align="center")
         self._draw_text(
-            "DIOSES • ALIENÍGENAS • PANDAS  (IKER vs PAPÁ)",
+            "DIOSES • ORIGINALES • ALIENÍGENAS • PANDAS",
             self.f_sm,
             (230, 244, 255),
             (SCREEN_W // 2, 100),
@@ -784,16 +784,24 @@ class PandaUIRenderer:
                 lift = -4 if selected_sq == (r, c) else 0
                 self.screen.blit(self.art.get_piece(p, fac), (sx, sy + lift))
 
-                # Escudo Divino activo (burbuja brillante celeste-oro)
+                # Armadura de Ares activa (escudo invencible de fuego dorado)
                 if (r, c) in powers.shields:
                     sh_ov = pygame.Surface((SQ_SIZE, SQ_SIZE), pygame.SRCALPHA)
                     pr = int(SQ_SIZE // 2 - 3 + math.sin(self.t * 7.0) * 1.5)
-                    pygame.draw.circle(sh_ov, (92, 238, 255, 65), (SQ_SIZE // 2, SQ_SIZE // 2), pr)
-                    pygame.draw.circle(sh_ov, (92, 238, 255, 235), (SQ_SIZE // 2, SQ_SIZE // 2), pr, 3)
-                    pygame.draw.circle(sh_ov, (255, 224, 96, 200), (SQ_SIZE // 2, SQ_SIZE // 2), pr - 4, 2)
+                    pygame.draw.circle(sh_ov, (255, 118, 64, 65), (SQ_SIZE // 2, SQ_SIZE // 2), pr)
+                    pygame.draw.circle(sh_ov, (255, 198, 72, 235), (SQ_SIZE // 2, SQ_SIZE // 2), pr, 3)
+                    pygame.draw.circle(sh_ov, (255, 96, 56, 210), (SQ_SIZE // 2, SQ_SIZE // 2), pr - 4, 2)
                     self.screen.blit(sh_ov, (sx, sy))
 
-                # Pieza rival aturdida 1 turno (anillo ámbar con chispas)
+                # Impulso de Velocidad de Hermes activo (anillo celeste eléctrico + flechas)
+                if (r, c) in powers.hermes_boost:
+                    hb_ov = pygame.Surface((SQ_SIZE, SQ_SIZE), pygame.SRCALPHA)
+                    pygame.draw.circle(hb_ov, (92, 238, 255, 65), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 3)
+                    pygame.draw.circle(hb_ov, (92, 238, 255, 240), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 3, 3)
+                    self.screen.blit(hb_ov, (sx, sy))
+                    self._draw_text("2x", self.f_xs, (112, 248, 255), (sx + 13, sy + 11), align="center")
+
+                # Pieza rival paralizada 1 turno (Rayo de Zeus / Maremoto)
                 if (r, c) in powers.stuns:
                     st_ov = pygame.Surface((SQ_SIZE, SQ_SIZE), pygame.SRCALPHA)
                     pygame.draw.circle(st_ov, (255, 140, 32, 75), (SQ_SIZE // 2, SQ_SIZE // 2), SQ_SIZE // 2 - 4)

@@ -3,19 +3,20 @@
 Juego completo de ajedrez 100% FIDE para **1 o 2 consolas R36 Ultra (ArkOS, 720×720, 60 FPS)** conectadas por Wi-Fi LAN, con **3 Ejércitos visibles para ambos jugadores** (**Dioses**, **Alienígenas** y **Pandas**) y **Poderes Divinos únicos** para las piezas de los Dioses.
 
 ## Qué incluye
-- **3 Ejércitos con apariencia única y misma silueta clásica de ajedrez (ambos jugadores ven exactamente las mismas piezas):**
-  - **⚡ DIOSES (Blancas por defecto — Vibra Poderosa Celestial):** Blanco luminoso con aura dorada y energía celeste pulsante: *Dios Chispa (Peón)*, *Titán de la Montaña (Torre)*, *Pegaso Celestial (Caballo)*, *Dios del Sol (Alfil)*, *Diosa de las Estrellas (Reina)* y *Zeus Rey Supremo (Rey)*.
-  - **👽 ALIENÍGENAS:** Invasores cósmicos de plasma neón (*Soldado Alien, Torreta OVNI, Jinete Cósmico, Psíquico, Emperatriz, Supremo Alien*).
-  - **🐼 PANDAS:** Clanes del Bosque de Bambú (*Pandas Gigantes* y *Pandas Sombra*).
-- **Poderes de los Dioses (`R2` en R36 Ultra / `V` o `K` en teclado):**
+- **4 Ejércitos con apariencia única y misma silueta clásica de ajedrez (ambos jugadores ven exactamente las mismas piezas):**
+  - **⚡ DIOSES (Blancas por defecto — Dioses Originales del Olimpo):** Blanco celestial luminoso con aura poderosa pulsante: *Hermes (Peón)*, *Poseidón (Torre)*, *Ares (Caballo)*, *Apolo (Alfil)*, *Atenea (Reina)* y *Zeus (Rey)*.
+  - **♟️ ORIGINALES (Negras por defecto):** Piezas clásicas tradicionales de ajedrez.
+  - **👽 ALIENÍGENAS:** Invasores cósmicos de plasma neón.
+  - **🐼 PANDAS:** Clanes del Bosque de Bambú.
+- **6 Poderes Originales de los Dioses — cada uno diferente (`R2` en R36 Ultra / `V` o `K` en teclado):**
   - Todas las piezas se mueven y comen **exactamente igual que en el ajedrez clásico FIDE**.
   - Por defecto **solo las Blancas (Dioses)** tienen poder divino (`SOLO BLANCAS`), y también puedes elegir `AMBOS EQUIPOS` o `CLÁSICO (SIN PODERES)`.
-  - **Peón (Dios Chispa):** *Escudo de Rayo* — protege a este Peón contra capturas 1 turno.
-  - **Torre (Titán):** *Terremoto Sagrado* — aturde 1 turno al enemigo más cercano en su fila o columna.
-  - **Caballo (Pegaso):** *Torbellino Divino* — escudo en Pegaso + aturde 1 turno a un rival cercano.
-  - **Alfil (Dios del Sol):** *Destello Solar* — revela pista divina y escuda un aliado en diagonal.
-  - **Reina (Diosa Estelar):** *Supernova Divina* — escudo estelar y revive 1 Peón Dios caído.
-  - **Rey (Zeus Supremo):** *Juicio del Trueno* — recarga los poderes de tus Dioses y escuda aliados vecinos.
+  - **Peón — Hermes:** *Velocidad de Hermes* — impulso divino para avanzar **2 casillas** este turno desde cualquier fila.
+  - **Torre — Poseidón:** *Maremoto de Poseidón* — ola marina que **empuja 1 casilla atrás** al enemigo más cercano en su fila o columna.
+  - **Caballo — Ares:** *Armadura de Ares* — escudo de fuego de guerra **invencible contra capturas** durante 1 turno.
+  - **Alfil — Apolo:** *Flecha de Apolo* — disparo solar diagonal que **derriba a distancia a un Peón rival** (o Profecía Solar si no hay blanco).
+  - **Reina — Atenea:** *Sabiduría de Atenea* — **revive 1 aliado caído** (Caballo/Alfil/Torre/Peón) o hace un intercambio táctico con un aliado.
+  - **Rey — Zeus:** *Rayo de Zeus* — **paraliza 1 turno a la pieza rival más fuerte** del tablero y recarga los poderes de tus Dioses.
 - **2 Consolas R36 Ultra por Wi-Fi LAN:** autodescubrimiento automático + IP manual (`Y`), sincronización confiable con `ACK` + reintento de jugadas, ejércitos, poderes, rayos, emotes y revancha.
 - **4 Temas de tablero (`L2`):** *Olimpo Celestial*, *Bosque de Bambú*, *Templo de Madera* y *Galaxia Alien*.
 

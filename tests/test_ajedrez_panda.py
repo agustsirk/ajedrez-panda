@@ -241,62 +241,78 @@ from game.god_powers import GodPowerManager
 
 
 class TestGodPowers(unittest.TestCase):
-    def test_only_white_has_powers_in_white_gods_mode(self) -> None:
+    def test_hermes_speed_dash_and_only_white_powers(self) -> None:
         g = ChessGame()
         pm = GodPowerManager("white_gods")
         self.assertTrue(pm.color_has_powers("w"))
         self.assertFalse(pm.color_has_powers("b"))
-        self.assertGreater(pm.charges_for("wP"), 0)
         self.assertEqual(pm.charges_for("bP"), 0)
 
-        # Peón Dios Blanco activa Escudo de Rayo en e2 (6, 4)
-        res = pm.activate_power(g, 6, 4)
+        # Mover peón blanco de e2 a e3 (5, 4), luego negra a7-a6
+        mv1 = g.find_legal_move(6, 4, 5, 4)
+        g.make_move(mv1)
+        pm.on_move_executed(mv1, "w")
+        mv2 = g.find_legal_move(1, 0, 2, 0)
+        g.make_move(mv2)
+        pm.on_move_executed(mv2, "b")
+
+        # Activar Velocidad de Hermes en e3 (5, 4) -> ahora puede avanzar 2 casillas hasta e5 (3, 4)!
+        res = pm.activate_power(g, 5, 4)
         self.assertTrue(res.ok)
-        self.assertIn((6, 4), pm.shields)
+        self.assertIn((5, 4), pm.hermes_boost)
+        moves = pm.filter_legal_moves(g, g.get_legal_moves("w"))
+        self.assertTrue(any(m.fr == 5 and m.fc == 4 and m.tr == 3 and m.tc == 4 for m in moves))
 
-        # Mover e2->e4 -> el escudo viaja con el peón a e4 (4, 4)!
-        mv = g.find_legal_move(6, 4, 4, 4)
-        g.make_move(mv)
-        pm.on_move_executed(mv, "w")
-        self.assertIn((4, 4), pm.shields)
-
-        # Colocar peón negro en d5 (3, 3): NO puede capturar el peón blanco escudado en e4
-        g.board[3][3] = "bP"
-        raw_moves = g.get_legal_moves("b")
-        filtered = pm.filter_legal_moves(g, raw_moves)
-        self.assertTrue(any(m.fr == 3 and m.fc == 3 and m.tr == 4 and m.tc == 4 for m in raw_moves))
-        self.assertFalse(any(m.fr == 3 and m.fc == 3 and m.tr == 4 and m.tc == 4 for m in filtered))
-
-    def test_queen_revives_pawn_and_king_recharges_gods(self) -> None:
-        g = ChessGame()
-        # Quitar un peón blanco para probar Supernova Divina
-        g.board[6][3] = None
-        pm = GodPowerManager("white_gods")
-        # Activar poder de la Reina Blanca en d1 (7, 3)
-        res_q = pm.activate_power(g, 7, 3)
-        self.assertTrue(res_q.ok)
-        self.assertEqual(g.board[6][3], "wP")
-        self.assertEqual(pm.charges_for("wQ"), 0)
-
-        # Activar poder del Rey Dios Zeus en e1 (7, 4) -> recarga el poder de la Reina!
-        res_k = pm.activate_power(g, 7, 4)
-        self.assertTrue(res_k.ok)
-        self.assertEqual(pm.charges_for("wQ"), 1)
-        self.assertEqual(pm.charges_for("wK"), 0)
-
-    def test_rook_earthquake_stuns_enemy_and_never_breaks_check(self) -> None:
+    def test_poseidon_push_and_ares_war_armor(self) -> None:
+        # Poseidón en a1 (7,0) empuja torre negra en a4 (4,0) hacia atrás a a5 (3,0)!
         g = ChessGame("4k3/8/8/8/r7/8/8/R3K3 w - - 0 1")
         pm = GodPowerManager("white_gods")
-        # Torre blanca en a1 (7, 0) aturde a torre negra en a4 (4, 0)
         res = pm.activate_power(g, 7, 0)
         self.assertTrue(res.ok)
-        self.assertIn((4, 0), pm.stuns)
+        self.assertIsNone(g.board[4][0])
+        self.assertEqual(g.board[3][0], "bR")
 
-        # Serialización y deserialización para LAN
+        # Ares (Caballo blanco en f3) activa Armadura de Ares -> invencible 1 turno
+        g2 = ChessGame("4k3/8/8/8/4p3/5N2/8/4K3 w - - 0 1")
+        pm2 = GodPowerManager("white_gods")
+        res_a = pm2.activate_power(g2, 5, 5)
+        self.assertTrue(res_a.ok)
+        self.assertIn((5, 5), pm2.shields)
+        # Pasar turno a negras y comprobar que el peón negro en e4 no puede capturar a Ares en f3
+        g2.turn = "b"
+        raw = g2.get_legal_moves("b")
+        filt = pm2.filter_legal_moves(g2, raw)
+        self.assertTrue(any(m.tr == 5 and m.tc == 5 for m in raw))
+        self.assertFalse(any(m.tr == 5 and m.tc == 5 for m in filt))
+
+    def test_apollo_arrow_athena_revive_and_zeus_thunder(self) -> None:
+        # Apolo (Alfil en c1 = 7,2) dispara Flecha Solar a peón negro en f4 (4,5)
+        g = ChessGame("4k2q/8/8/8/5p2/8/8/2BQK3 w - - 0 1")
+        pm = GodPowerManager("white_gods")
+        res_ap = pm.activate_power(g, 7, 2)
+        self.assertTrue(res_ap.ok)
+        self.assertIsNone(g.board[4][5])  # Peón derribado a distancia por Apolo!
+
+        # Atenea (Reina en d1 = 7,3) revive un Caballo blanco caído
+        g.captured_by_black.append("wN")
+        res_at = pm.activate_power(g, 7, 3)
+        self.assertTrue(res_at.ok)
+        self.assertTrue(any(p == "wN" for row in g.board for p in row))
+        self.assertEqual(pm.charges_for("wQ"), 0)
+
+        # Zeus (Rey en e1 = 7,4) paraliza a la pieza rival más fuerte (Dama negra en h8 = 0,7) y recarga Dioses!
+        res_z = pm.activate_power(g, 7, 4)
+        self.assertTrue(res_z.ok)
+        self.assertIn((0, 7), pm.stuns)
+        self.assertEqual(pm.charges_for("wQ"), 1)
+        self.assertEqual(pm.charges_for("wB"), 1)
+        self.assertEqual(pm.charges_for("wK"), 0)
+
+        # Verificar serialización LAN completa
         pm2 = GodPowerManager("off")
         pm2.from_dict(pm.to_dict())
-        self.assertEqual(pm2.power_mode, "white_gods")
-        self.assertIn((4, 0), pm2.stuns)
+        self.assertIn((0, 7), pm2.stuns)
+        self.assertEqual(pm2.charges_for("wQ"), 1)
 
 
 def install_pillow_pygame_shim():
@@ -541,23 +557,23 @@ def render_visual_previews(out_dir: str) -> None:
     )
     save_img("preview_gods_lobby.png")
 
-    # 3. Tablero en plena partida: Blancas DIOSES (aura poderosa + Escudo de Rayo + Rayo cayendo) vs Negras ALIENÍGENAS
+    # 3. Tablero en plena partida: Blancas DIOSES ORIGINALES vs Negras ORIGINALES (Clásico)
     g = ChessGame()
     pm = GodPowerManager("white_gods")
-    for a, b in [("e2", "e4"), ("e7", "e5"), ("g1", "f3"), ("b8", "c6")]:
+    for a, b in [("e2", "e3"), ("e7", "e5"), ("g1", "f3"), ("b8", "c6")]:
         mv = g.find_legal_move(*alg_to_sq(a), *alg_to_sq(b))
         g.make_move(mv)
         pm.on_move_executed(mv, "w" if mv.piece[0] == "w" else "b")
-    # Activar Escudo de Rayo en el Peón Dios de e4 (4, 4)
-    pm.activate_power(g, 4, 4)
-    ui.trigger_power_fx([(4, 4)], False, (96, 236, 255), "¡ESCUDO DE RAYO!")
-    sel = alg_to_sq("e4")
-    targets = {(m.tr, m.tc): m for m in pm.filter_legal_moves(g, g.get_legal_moves_from(*sel))}
+    # Activar Velocidad de Hermes en e3 (5, 4) -> muestra anillo 2x + punto verde 2 casillas adelante!
+    pm.activate_power(g, 5, 4)
+    ui.trigger_power_fx([(5, 4)], False, (96, 236, 255), "¡VELOCIDAD DE HERMES!")
+    sel = alg_to_sq("e3")
+    targets = {(m.tr, m.tc): m for m in pm.filter_legal_moves(g, g.get_legal_moves_from(*sel)) if m.fr == 5 and m.fc == 4}
     ui.draw_match(
         theme_idx=0,
         game=g,
         flipped=False,
-        cursor=alg_to_sq("e4"),
+        cursor=alg_to_sq("e3"),
         selected_sq=sel,
         legal_targets=targets,
         hint_move=None,
@@ -565,18 +581,18 @@ def render_visual_previews(out_dir: str) -> None:
         white_name="IKER",
         black_name="PAPÁ",
         white_faction="gods",
-        black_faction="aliens",
+        black_faction="classic",
         powers=pm,
         clocks={"w": 0.0, "b": 0.0},
         clock_enabled=False,
         show_letters=False,
-        status_banner="Dios Chispa • [R2] ESCUDO DE RAYO",
+        status_banner="Hermes (Peón) • [R2] VELOCIDAD DE HERMES",
         is_lan=True,
         lan_connected=True,
         active_emote=None,
         ai_thinking=False,
     )
-    save_img("preview_gods_board.png")
+    save_img("preview_gods_vs_classic.png")
 
     # 4. Tablero limpio sin rayo: Dioses Blancos vs Pandas Sombra
     ui.lightning_fx = None

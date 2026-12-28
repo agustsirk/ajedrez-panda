@@ -228,75 +228,77 @@ def _render_god_pawn(color: str) -> pygame.Surface:
 
 
 def _render_god_rook(color: str) -> pygame.Surface:
-    """Torre Dios — Titán de la Montaña / Fortaleza Olímpica."""
+    """Torre Dios — POSEIDÓN (Tridente de Oro y Fortaleza Marina)."""
     surf = pygame.Surface((144, 144), pygame.SRCALPHA)
     pal = _god_palette(color)
     cx = 72
     _draw_divine_aura(surf, pal, cx, 72, 54, rays=8)
     _draw_pedestal(surf, pal, y_bot=132, half_w=46, h=18)
 
-    # Llamas divinas brotando detrás de las almenas
-    for fx in (cx - 24, cx, cx + 24):
-        flame = [(fx - 10, 34), (fx, 8), (fx + 10, 34)]
-        pygame.draw.polygon(surf, pal["energy"], flame)
-        pygame.draw.polygon(surf, pal["gold"], [(fx - 6, 34), (fx, 15), (fx + 6, 34)])
+    # Tridente dorado de Poseidón elevándose detrás de las almenas
+    pygame.draw.line(surf, pal["outline"], (cx, 12), (cx, 54), 9)
+    pygame.draw.line(surf, pal["gold"], (cx, 12), (cx, 54), 5)
+    pygame.draw.line(surf, pal["outline"], (cx - 22, 24), (cx + 22, 24), 8)
+    pygame.draw.line(surf, pal["gold"], (cx - 22, 24), (cx + 22, 24), 4)
+    for tx, ty in ((cx - 22, 10), (cx, 6), (cx + 22, 10)):
+        pygame.draw.line(surf, pal["outline"], (tx, 24), (tx, ty + 6), 7)
+        pygame.draw.line(surf, pal["gold"], (tx, 24), (tx, ty + 6), 4)
+        pygame.draw.polygon(surf, pal["energy"], [(tx - 5, ty + 8), (tx, ty - 2), (tx + 5, ty + 8)])
 
-    # Columnas de mármol celestial
+    # Torre de mármol marino con olas celestes
     tower = [(cx - 34, 116), (cx - 30, 50), (cx + 30, 50), (cx + 34, 116)]
     pygame.draw.polygon(surf, pal["shade"], tower)
     pygame.draw.polygon(surf, pal["body"], [(cx - 26, 114), (cx - 22, 52), (cx + 22, 52), (cx + 26, 114)])
     pygame.draw.polygon(surf, pal["outline"], tower, 3)
 
-    # Franjas doradas y columnas
-    for px in (cx - 20, cx + 14):
-        pygame.draw.rect(surf, pal["gold"], (px, 56, 6, 54), border_radius=2)
-    # Almenas de Templo Olímpico (3 bloques clásicos de Torre)
+    # Olas marinas doradas/celestes en la base de la torre
+    for wx in (cx - 22, cx, cx + 22):
+        pygame.draw.arc(surf, pal["energy"], (wx - 12, 96, 24, 16), 0.1, math.pi - 0.1, 4)
+
+    # Almenas clásicas de Torre (3 bloques)
     top_bar = pygame.Rect(cx - 38, 42, 76, 14)
     pygame.draw.rect(surf, pal["gold"], top_bar, border_radius=4)
     pygame.draw.rect(surf, pal["outline"], top_bar, 3, border_radius=4)
     for bx in (cx - 38, cx - 10, cx + 18):
-        m = pygame.Rect(bx, 22, 20, 22)
+        m = pygame.Rect(bx, 28, 20, 16)
         pygame.draw.rect(surf, pal["body"], m, border_radius=3)
-        pygame.draw.rect(surf, pal["energy"], (bx + 4, 26, 12, 5), border_radius=2)
+        pygame.draw.rect(surf, pal["energy"], (bx + 4, 31, 12, 4), border_radius=2)
         pygame.draw.rect(surf, pal["outline"], m, 3, border_radius=3)
 
-    # Rostro de Titán resplandeciente dentro del templo
-    arch = pygame.Rect(cx - 16, 64, 32, 34)
+    # Rostro regio de Poseidón en el arco central
+    arch = pygame.Rect(cx - 16, 62, 32, 34)
     pygame.draw.rect(surf, pal["outline"], arch, border_radius=10)
     pygame.draw.rect(surf, pal["gold"], arch, 2, border_radius=10)
     for sx in (-1, 1):
-        pygame.draw.polygon(
-            surf,
-            pal["eye"],
-            [(cx + sx * 3, 78), (cx + sx * 12, 74), (cx + sx * 10, 82)],
-        )
-    pygame.draw.line(surf, pal["energy"], (cx - 8, 90), (cx + 8, 90), 3)
+        pygame.draw.polygon(surf, pal["eye"], [(cx + sx * 3, 76), (cx + sx * 12, 72), (cx + sx * 10, 80)])
+    pygame.draw.line(surf, pal["energy"], (cx - 9, 88), (cx + 9, 88), 3)
     return surf
 
 
 def _render_god_knight(color: str) -> pygame.Surface:
-    """Caballo Dios — Pegaso Celestial con Alas de Luz."""
+    """Caballo Dios — ARES (Corcel de Guerra con Cresta Espartana de Fuego)."""
     surf = pygame.Surface((144, 144), pygame.SRCALPHA)
     pal = _god_palette(color)
     cx = 72
     _draw_divine_aura(surf, pal, cx, 70, 54, rays=8)
     _draw_pedestal(surf, pal, y_bot=132, half_w=44, h=18)
 
-    # Gran Ala Celestial desplegada atrás (identidad de Pegaso!)
-    wing_outer = [
+    # Cresta espartana de fuego de guerra de Ares
+    crest_col = (255, 118, 64) if color == "w" else (255, 84, 96)
+    crest = [
         (cx + 8, 92),
-        (cx + 48, 66),
-        (cx + 56, 36),
-        (cx + 38, 42),
-        (cx + 46, 20),
-        (cx + 24, 34),
-        (cx + 12, 58),
+        (cx + 46, 68),
+        (cx + 52, 36),
+        (cx + 34, 42),
+        (cx + 42, 16),
+        (cx + 14, 24),
+        (cx + 6, 54),
     ]
-    pygame.draw.polygon(surf, pal["gold"], wing_outer)
-    pygame.draw.polygon(surf, pal["energy"], [(cx + 14, 82), (cx + 42, 56), (cx + 44, 36), (cx + 22, 52)])
-    pygame.draw.polygon(surf, pal["outline"], wing_outer, 3)
+    pygame.draw.polygon(surf, crest_col, crest)
+    pygame.draw.polygon(surf, pal["gold"], [(cx + 12, 82), (cx + 38, 56), (cx + 38, 32), (cx + 18, 46)])
+    pygame.draw.polygon(surf, pal["outline"], crest, 3)
 
-    # Silueta clásica majestuosa de Caballo Celestial
+    # Silueta clásica majestuosa de Caballo de Guerra de Ares
     horse = [
         (cx - 28, 114),
         (cx - 22, 86),
@@ -314,18 +316,19 @@ def _render_god_knight(color: str) -> pygame.Surface:
     pygame.draw.polygon(surf, pal["body"], horse)
     pygame.draw.polygon(surf, pal["outline"], horse, 4)
 
-    # Cuerno / Cresta de Relámpago dorado en la frente
-    horn = [(cx - 24, 34), (cx - 42, 16), (cx - 16, 26)]
-    pygame.draw.polygon(surf, pal["gold"], horn)
-    pygame.draw.polygon(surf, pal["outline"], horn, 2)
+    # Yelmo espartano dorado y lanza de Ares
+    visor = [(cx - 34, 42), (cx - 12, 28), (cx + 8, 36), (cx - 10, 44)]
+    pygame.draw.polygon(surf, pal["gold"], visor)
+    pygame.draw.polygon(surf, pal["outline"], visor, 2)
 
-    # Peto dorado + ojo brillante de rayo
+    # Escudo de guerra dorado en el pecho + ojo ardiente
     pygame.draw.line(surf, pal["gold"], (cx - 20, 86), (cx + 20, 80), 9)
-    pygame.draw.line(surf, pal["energy"], (cx - 20, 86), (cx + 20, 80), 3)
-    pygame.draw.ellipse(surf, pal["outline"], (cx - 22, 42, 16, 11))
-    pygame.draw.ellipse(surf, pal["eye"], (cx - 19, 44, 10, 7))
-    pygame.draw.circle(surf, pal["energy"], (cx, 100), 8)
-    pygame.draw.circle(surf, pal["gold"], (cx, 100), 4)
+    pygame.draw.line(surf, crest_col, (cx - 20, 86), (cx + 20, 80), 3)
+    pygame.draw.ellipse(surf, pal["outline"], (cx - 22, 44, 16, 10))
+    pygame.draw.ellipse(surf, crest_col, (cx - 19, 46, 10, 6))
+    pygame.draw.circle(surf, pal["gold"], (cx, 100), 10)
+    pygame.draw.circle(surf, crest_col, (cx, 100), 5)
+    pygame.draw.circle(surf, pal["outline"], (cx, 100), 10, 2)
     return surf
 
 
@@ -883,6 +886,139 @@ def _render_panda_king(color: str) -> pygame.Surface:
     return surf
 
 
+# =============================================================================
+# 4. EJÉRCITO CLÁSICO ORIGINAL (PIEZAS STAUNTON ORIGINALES DE AJEDREZ)
+# =============================================================================
+def _classic_palette(color: str) -> dict:
+    if color == "w":
+        return {
+            "body": (246, 242, 228),
+            "shade": (208, 200, 180),
+            "outline": (30, 28, 26),
+            "trim": (212, 174, 78),
+            "base": (236, 230, 212),
+            "base_dark": (184, 176, 156),
+            "accent": (186, 148, 62),
+        }
+    return {
+        "body": (44, 46, 54),
+        "shade": (24, 26, 32),
+        "outline": (232, 212, 156),
+        "trim": (218, 182, 92),
+        "base": (34, 36, 44),
+        "base_dark": (18, 20, 26),
+        "accent": (196, 156, 68),
+    }
+
+
+def _render_classic_pawn(color: str) -> pygame.Surface:
+    surf = pygame.Surface((144, 144), pygame.SRCALPHA)
+    pal = _classic_palette(color)
+    cx = 72
+    _draw_pedestal(surf, pal, y_bot=132, half_w=38, h=18)
+    stem = [(cx - 24, 114), (cx - 14, 72), (cx + 14, 72), (cx + 24, 114)]
+    pygame.draw.polygon(surf, pal["body"], stem)
+    pygame.draw.polygon(surf, pal["outline"], stem, 4)
+    collar = pygame.Rect(cx - 22, 66, 44, 12)
+    pygame.draw.rect(surf, pal["shade"], collar, border_radius=6)
+    pygame.draw.rect(surf, pal["outline"], collar, 3, border_radius=6)
+    pygame.draw.circle(surf, pal["body"], (cx, 48), 22)
+    pygame.draw.circle(surf, pal["outline"], (cx, 48), 22, 4)
+    return surf
+
+
+def _render_classic_rook(color: str) -> pygame.Surface:
+    surf = pygame.Surface((144, 144), pygame.SRCALPHA)
+    pal = _classic_palette(color)
+    cx = 72
+    _draw_pedestal(surf, pal, y_bot=132, half_w=44, h=18)
+    body = [(cx - 32, 114), (cx - 26, 50), (cx + 26, 50), (cx + 32, 114)]
+    pygame.draw.polygon(surf, pal["body"], body)
+    pygame.draw.polygon(surf, pal["outline"], body, 4)
+    top = pygame.Rect(cx - 36, 42, 72, 14)
+    pygame.draw.rect(surf, pal["shade"], top, border_radius=4)
+    pygame.draw.rect(surf, pal["outline"], top, 3, border_radius=4)
+    for bx in (cx - 36, cx - 10, cx + 16):
+        m = pygame.Rect(bx, 20, 20, 24)
+        pygame.draw.rect(surf, pal["body"], m, border_radius=3)
+        pygame.draw.rect(surf, pal["outline"], m, 3, border_radius=3)
+    return surf
+
+
+def _render_classic_knight(color: str) -> pygame.Surface:
+    surf = pygame.Surface((144, 144), pygame.SRCALPHA)
+    pal = _classic_palette(color)
+    cx = 72
+    _draw_pedestal(surf, pal, y_bot=132, half_w=44, h=18)
+    horse = [
+        (cx - 28, 114), (cx - 22, 86), (cx - 10, 68), (cx - 38, 70),
+        (cx - 44, 54), (cx - 34, 40), (cx - 14, 28), (cx - 6, 14),
+        (cx + 10, 26), (cx + 26, 48), (cx + 26, 82), (cx + 28, 114),
+    ]
+    pygame.draw.polygon(surf, pal["body"], horse)
+    pygame.draw.polygon(surf, pal["outline"], horse, 4)
+    pygame.draw.circle(surf, pal["outline"], (cx - 16, 46), 4)
+    pygame.draw.line(surf, pal["trim"], (cx + 12, 34), (cx + 18, 96), 5)
+    return surf
+
+
+def _render_classic_bishop(color: str) -> pygame.Surface:
+    surf = pygame.Surface((144, 144), pygame.SRCALPHA)
+    pal = _classic_palette(color)
+    cx = 72
+    _draw_pedestal(surf, pal, y_bot=132, half_w=42, h=18)
+    body = [(cx - 28, 114), (cx - 18, 70), (cx + 18, 70), (cx + 28, 114)]
+    pygame.draw.polygon(surf, pal["body"], body)
+    pygame.draw.polygon(surf, pal["outline"], body, 4)
+    miter = [(cx - 24, 68), (cx - 22, 42), (cx, 14), (cx + 22, 42), (cx + 24, 68)]
+    pygame.draw.polygon(surf, pal["body"], miter)
+    pygame.draw.polygon(surf, pal["outline"], miter, 4)
+    pygame.draw.line(surf, pal["trim"], (cx - 4, 46), (cx + 14, 30), 6)
+    pygame.draw.circle(surf, pal["body"], (cx, 12), 8)
+    pygame.draw.circle(surf, pal["outline"], (cx, 12), 8, 3)
+    return surf
+
+
+def _render_classic_queen(color: str) -> pygame.Surface:
+    surf = pygame.Surface((144, 144), pygame.SRCALPHA)
+    pal = _classic_palette(color)
+    cx = 72
+    _draw_pedestal(surf, pal, y_bot=132, half_w=46, h=18)
+    body = [(cx - 32, 114), (cx - 20, 62), (cx + 20, 62), (cx + 32, 114)]
+    pygame.draw.polygon(surf, pal["body"], body)
+    pygame.draw.polygon(surf, pal["outline"], body, 4)
+    crown = [
+        (cx - 28, 64), (cx - 38, 26), (cx - 16, 46), (cx, 18),
+        (cx + 16, 46), (cx + 38, 26), (cx + 28, 64),
+    ]
+    pygame.draw.polygon(surf, pal["body"], crown)
+    pygame.draw.polygon(surf, pal["outline"], crown, 4)
+    for px, py in ((cx - 38, 24), (cx, 16), (cx + 38, 24)):
+        pygame.draw.circle(surf, pal["trim"], (px, py), 6)
+        pygame.draw.circle(surf, pal["outline"], (px, py), 6, 2)
+    return surf
+
+
+def _render_classic_king(color: str) -> pygame.Surface:
+    surf = pygame.Surface((144, 144), pygame.SRCALPHA)
+    pal = _classic_palette(color)
+    cx = 72
+    _draw_pedestal(surf, pal, y_bot=132, half_w=48, h=18)
+    body = [(cx - 34, 114), (cx - 24, 58), (cx + 24, 58), (cx + 34, 114)]
+    pygame.draw.polygon(surf, pal["body"], body)
+    pygame.draw.polygon(surf, pal["outline"], body, 4)
+    top = pygame.Rect(cx - 30, 38, 60, 24)
+    pygame.draw.rect(surf, pal["body"], top, border_radius=10)
+    pygame.draw.rect(surf, pal["outline"], top, 4, border_radius=10)
+    v_bar = pygame.Rect(cx - 5, 8, 10, 30)
+    h_bar = pygame.Rect(cx - 15, 14, 30, 10)
+    pygame.draw.rect(surf, pal["outline"], v_bar.inflate(4, 4), border_radius=3)
+    pygame.draw.rect(surf, pal["outline"], h_bar.inflate(4, 4), border_radius=3)
+    pygame.draw.rect(surf, pal["trim"], v_bar, border_radius=2)
+    pygame.draw.rect(surf, pal["trim"], h_bar, border_radius=2)
+    return surf
+
+
 _FACTION_RENDERERS = {
     "gods": {
         "P": _render_god_pawn,
@@ -891,6 +1027,14 @@ _FACTION_RENDERERS = {
         "B": _render_god_bishop,
         "Q": _render_god_queen,
         "K": _render_god_king,
+    },
+    "classic": {
+        "P": _render_classic_pawn,
+        "R": _render_classic_rook,
+        "N": _render_classic_knight,
+        "B": _render_classic_bishop,
+        "Q": _render_classic_queen,
+        "K": _render_classic_king,
     },
     "aliens": {
         "P": _render_alien_pawn,
@@ -912,7 +1056,7 @@ _FACTION_RENDERERS = {
 
 
 class PandaArtBank:
-    """Caché bajo demanda de sprites 2x supersampled para Dioses, Alienígenas y Pandas."""
+    """Caché bajo demanda de sprites 2x supersampled para Dioses, Originales, Alienígenas y Pandas."""
 
     def __init__(self, sq_size: int = 72) -> None:
         self.sq_size = sq_size
@@ -921,7 +1065,7 @@ class PandaArtBank:
         self.avatars: Dict[Tuple[str, str, str, int], pygame.Surface] = {}
 
     def _ensure_piece(self, faction: str, code: str) -> None:
-        fac = faction if faction in _FACTION_RENDERERS else "pandas"
+        fac = faction if faction in _FACTION_RENDERERS else "classic"
         key = (fac, code)
         if key not in self.pieces:
             color, kind = code[0], code[1]
@@ -929,18 +1073,18 @@ class PandaArtBank:
             self.pieces[key] = pygame.transform.smoothscale(hi, (self.sq_size, self.sq_size))
             self.mini_pieces[key] = pygame.transform.smoothscale(hi, (26, 26))
 
-    def get_piece(self, code: str, faction: str = "pandas") -> pygame.Surface:
-        fac = faction if faction in _FACTION_RENDERERS else "pandas"
+    def get_piece(self, code: str, faction: str = "classic") -> pygame.Surface:
+        fac = faction if faction in _FACTION_RENDERERS else "classic"
         self._ensure_piece(fac, code)
         return self.pieces[(fac, code)]
 
-    def get_mini(self, code: str, faction: str = "pandas") -> pygame.Surface:
-        fac = faction if faction in _FACTION_RENDERERS else "pandas"
+    def get_mini(self, code: str, faction: str = "classic") -> pygame.Surface:
+        fac = faction if faction in _FACTION_RENDERERS else "classic"
         self._ensure_piece(fac, code)
         return self.mini_pieces[(fac, code)]
 
-    def get_avatar(self, color: str = "w", mood: str = "happy", size: int = 48, faction: str = "pandas") -> pygame.Surface:
-        fac = faction if faction in _FACTION_RENDERERS else "pandas"
+    def get_avatar(self, color: str = "w", mood: str = "happy", size: int = 48, faction: str = "classic") -> pygame.Surface:
+        fac = faction if faction in _FACTION_RENDERERS else "classic"
         key = (fac, color, mood, size)
         if key not in self.avatars:
             hi = pygame.Surface((128, 128), pygame.SRCALPHA)
@@ -952,6 +1096,13 @@ class PandaArtBank:
                 king_hi = _render_god_king(color)
                 hi.blit(pygame.transform.smoothscale(king_hi, (108, 108)), (10, 10))
                 pygame.draw.circle(hi, pal["gold"], (64, 64), 60, 5)
+            elif fac == "classic":
+                pal = _classic_palette(color)
+                pygame.draw.circle(hi, pal["base_dark"], (64, 64), 60)
+                pygame.draw.circle(hi, pal["accent"], (64, 64), 54)
+                king_hi = _render_classic_king(color)
+                hi.blit(pygame.transform.smoothscale(king_hi, (104, 104)), (12, 12))
+                pygame.draw.circle(hi, pal["outline"], (64, 64), 60, 5)
             elif fac == "aliens":
                 pal = _alien_palette(color)
                 pygame.draw.circle(hi, pal["armor_dark"], (64, 64), 60)

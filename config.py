@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-Configuración general de Ajedrez Panda & Dioses para R36 Ultra (720x720, 60 FPS).
-Soporta ejércitos seleccionables visibles para ambos jugadores (Dioses, Alienígenas, Pandas)
-y modo Ajedrez de Dioses con poderes divinos.
+Configuración general de Ajedrez de Dioses & Panda para R36 Ultra (720x720, 60 FPS).
+- 4 Ejércitos visibles para ambos jugadores:
+    * DIOSES (Zeus, Atenea, Poseidón, Apolo, Ares, Hermes — aura poderosa)
+    * ORIGINALES (Piezas clásicas originales de ajedrez)
+    * ALIENÍGENAS (Invasores cósmicos)
+    * PANDAS (Clanes del Bosque de Bambú)
+- 6 Poderes de Dioses originales, cada uno completamente distinto al otro.
 """
 
 from __future__ import annotations
@@ -16,16 +20,17 @@ FPS = 60
 SQ_SIZE = 72
 BOARD_PX = SQ_SIZE * 8  # 576
 BOARD_X = (SCREEN_W - BOARD_PX) // 2  # 72
-BOARD_Y = 72  # 72 px barra superior, 576 tablero, 72 px barra inferior = 720 exactos!
+BOARD_Y = 72
 
-# Red Wi-Fi LAN (puertos dedicados para Ajedrez Panda/Dioses)
+# Red Wi-Fi LAN (puertos dedicados)
 DISCOVERY_PORT = 54421
 GAME_PORT = 54422
 PROTO_MAGIC = "PANDA_CHESS_V1"
 
 # Ejércitos visuales (ambos jugadores ven exactamente las mismas piezas)
 FACTIONS = [
-    {"id": "gods", "name": "DIOSES", "subtitle": "Panteón Celestial con Aura Poderosa"},
+    {"id": "gods", "name": "DIOSES", "subtitle": "Zeus, Atenea, Poseidón, Apolo, Ares y Hermes"},
+    {"id": "classic", "name": "ORIGINALES", "subtitle": "Piezas clásicas originales de ajedrez"},
     {"id": "aliens", "name": "ALIENÍGENAS", "subtitle": "Invasores Cósmicos de Plasma"},
     {"id": "pandas", "name": "PANDAS", "subtitle": "Clanes del Bosque de Bambú"},
 ]
@@ -39,55 +44,63 @@ POWER_MODES = [
     {"id": "off", "name": "CLÁSICO (SIN PODERES)"},
 ]
 
-# Poderes únicos de cada Dios (las piezas se mueven y comen igual que en el ajedrez clásico)
+# 6 Dioses Griegos Originales — CADA UNO con un poder completamente diferente
 GOD_POWERS = {
     "P": {
-        "god_name": "Dios Chispa (Rayo)",
-        "power_name": "ESCUDO DE RAYO",
-        "desc": "Protege a este Peón Dios contra capturas durante 1 turno",
+        "god_name": "Hermes (Velocidad)",
+        "power_name": "VELOCIDAD DE HERMES",
+        "desc": "Impulso divino: este Peón puede avanzar 2 casillas este turno",
         "color": (96, 236, 255),
     },
     "R": {
-        "god_name": "Titán de la Montaña",
-        "power_name": "TERREMOTO SAGRADO",
-        "desc": "Aturde 1 turno al enemigo más cercano en su fila o columna",
-        "color": (255, 192, 64),
+        "god_name": "Poseidón (Mares)",
+        "power_name": "MAREMOTO DE POSEIDÓN",
+        "desc": "Ola marina que empuja 1 casilla atrás a un enemigo en línea",
+        "color": (72, 186, 255),
     },
     "N": {
-        "god_name": "Pegaso Celestial",
-        "power_name": "TORBELLINO DIVINO",
-        "desc": "Otorga escudo a Pegaso y aturde 1 turno a un enemigo cercano",
-        "color": (132, 246, 224),
+        "god_name": "Ares (Guerra)",
+        "power_name": "ARMADURA DE ARES",
+        "desc": "Fuego de guerra: Ares es invencible contra capturas 1 turno",
+        "color": (255, 118, 72),
     },
     "B": {
-        "god_name": "Dios del Sol",
-        "power_name": "DESTELLO SOLAR",
-        "desc": "Revela pista divina y da escudo de luz a un aliado diagonal",
-        "color": (255, 226, 92),
+        "god_name": "Apolo (Sol)",
+        "power_name": "FLECHA DE APOLO",
+        "desc": "Rayo solar diagonal que derriba un Peón rival (o Profecía)",
+        "color": (255, 224, 78),
     },
     "Q": {
-        "god_name": "Diosa de las Estrellas",
-        "power_name": "SUPERNOVA DIVINA",
-        "desc": "Escudo estelar a la Reina y revive 1 Peón Dios caído",
+        "god_name": "Atenea (Sabiduría)",
+        "power_name": "SABIDURÍA DE ATENEA",
+        "desc": "Revive 1 aliado caído (o intercambia lugar táctico con aliado)",
         "color": (196, 152, 255),
     },
     "K": {
-        "god_name": "Zeus Rey Supremo",
-        "power_name": "JUICIO DEL TRUENO",
-        "desc": "Recarga los poderes de tus Dioses y escuda aliados vecinos",
-        "color": (255, 236, 128),
+        "god_name": "Zeus (Rey del Olimpo)",
+        "power_name": "RAYO DE ZEUS",
+        "desc": "Paraliza 1 turno a la pieza rival más fuerte y recarga Dioses",
+        "color": (255, 238, 122),
     },
 }
 
 # Nombres por facción y tipo de pieza
 PIECE_NAMES_BY_FACTION = {
     "gods": {
-        "P": "Dios Chispa (Peón)",
-        "R": "Titán Torre",
-        "N": "Pegaso Caballo",
-        "B": "Dios Solar (Alfil)",
-        "Q": "Diosa Estelar (Reina)",
-        "K": "Rey Supremo Zeus",
+        "P": "Hermes (Peón)",
+        "R": "Poseidón (Torre)",
+        "N": "Ares (Caballo)",
+        "B": "Apolo (Alfil)",
+        "Q": "Atenea (Reina)",
+        "K": "Zeus (Rey)",
+    },
+    "classic": {
+        "P": "Peón",
+        "R": "Torre",
+        "N": "Caballo",
+        "B": "Alfil",
+        "Q": "Reina",
+        "K": "Rey",
     },
     "aliens": {
         "P": "Soldado Alien",
@@ -107,10 +120,8 @@ PIECE_NAMES_BY_FACTION = {
     },
 }
 
-# Nombres predefinidos para la familia
 PRESET_NAMES = ["IKER", "PAPÁ", "PANDA 1", "PANDA 2"]
 
-# Opciones de reloj en segundos (0 = Sin reloj)
 CLOCK_OPTIONS = [
     (0, "SIN RELOJ"),
     (600, "10 MIN"),
@@ -118,14 +129,12 @@ CLOCK_OPTIONS = [
     (1800, "30 MIN"),
 ]
 
-# Niveles de IA
 AI_LEVELS = [
     {"id": 0, "name": "CACHORRO", "subtitle": "Fácil — Ideal para Iker", "depth": 1},
     {"id": 1, "name": "MAESTRO BAMBÚ", "subtitle": "Medio — Reto divertido", "depth": 2},
     {"id": 2, "name": "GRAN MAESTRO", "subtitle": "Difícil — Estrategia real", "depth": 3},
 ]
 
-# Temas visuales del tablero (se pueden cambiar en vivo con L2 o Menú)
 BOARD_THEMES = [
     {
         "id": "olympus",
@@ -189,9 +198,8 @@ BOARD_THEMES = [
     },
 ]
 
-# Emotes rápidos entre las 2 consolas R36 Ultra
 PANDA_EMOTES = [
-    {"id": "power", "text": "¡Poder de los Dioses!", "mood": "cool"},
+    {"id": "power", "text": "¡Poder del Olimpo!", "mood": "cool"},
     {"id": "clap", "text": "¡Buena jugada!", "mood": "happy"},
     {"id": "wow", "text": "¡Uy, cuidado!", "mood": "shock"},
     {"id": "think", "text": "Mmm... pensando", "mood": "think"},
@@ -199,7 +207,7 @@ PANDA_EMOTES = [
     {"id": "gg", "text": "¡Gran partida!", "mood": "love"},
 ]
 
-PIECE_NAMES_ES = PIECE_NAMES_BY_FACTION["pandas"]
+PIECE_NAMES_ES = PIECE_NAMES_BY_FACTION["classic"]
 
 PIECE_LETTER_ES = {
     "P": "P",
